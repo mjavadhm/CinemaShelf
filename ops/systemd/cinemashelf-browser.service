@@ -1,0 +1,19 @@
+[Unit]
+Description=CinemaShelf Letterboxd browser
+PartOf=cinemashelf-backend.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=exec
+WorkingDirectory=/home/javad/Projects/CinemaShelf
+ExecStart=/usr/bin/google-chrome --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 --user-data-dir=/home/javad/Projects/CinemaShelf/data/profiles/letterboxd --no-first-run --no-default-browser-check --hide-crash-restore-bubble about:blank
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=cinemashelf-browser
+
+[Install]
+WantedBy=default.target

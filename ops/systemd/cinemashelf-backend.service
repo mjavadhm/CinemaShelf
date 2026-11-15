@@ -1,0 +1,23 @@
+[Unit]
+Description=CinemaShelf API
+Wants=cinemashelf-browser.service
+After=cinemashelf-browser.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=exec
+WorkingDirectory=/home/javad/Projects/CinemaShelf
+Environment=PYTHONUNBUFFERED=1
+Environment=SCHEDULER_ENABLED=false
+ExecStart=/home/javad/Projects/CinemaShelf/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 18080 --no-access-log --timeout-graceful-shutdown 15
+Restart=on-failure
+RestartSec=3
+KillSignal=SIGINT
+TimeoutStopSec=30
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=cinemashelf-backend
+
+[Install]
+WantedBy=default.target
