@@ -80,7 +80,7 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
                 ) from exc
 
             logger.info(
-                "آماده‌سازی مرورگر اختصاصی Letterboxd…",
+                "Preparing the dedicated Letterboxd browser...",
                 extra={"event": "letterboxd.browser.starting"},
             )
             co = ChromiumOptions()
@@ -96,7 +96,7 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
         with self._lock:
             page = self._ensure_page()
             logger.info(
-                "باز کردن سایت Letterboxd برای ورود کاربر…",
+                "Opening Letterboxd for user sign-in...",
                 extra={"event": "letterboxd.browser.opening"},
             )
             page.get(url)
@@ -114,7 +114,7 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
             page = self._ensure_page()
             while current_url and page_num <= max_pages:
                 logger.info(
-                    "رفتن به صفحهٔ %d فیلم‌های دیده‌شده: %s",
+                    "Opening watched films page %d: %s",
                     page_num,
                     current_url,
                     extra={"event": "letterboxd.page.requested"},
@@ -130,7 +130,7 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
                     logger.debug("Timeout waiting for grid items on page %d", page_num)
 
                 logger.info(
-                    "صفحه دریافت شد؛ خواندن کارت‌های فیلم و نمره‌ها از HTML…",
+                    "Page received; reading film cards and ratings from HTML...",
                     extra={"event": "letterboxd.page.loaded"},
                 )
                 html_content = page.html
@@ -139,7 +139,7 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
                     default_type=LetterboxdItemType.WATCHED,
                 )
                 logger.info(
-                    "استخراج صفحهٔ %d: %d فیلم و %d نمره.",
+                    "Page %d extracted: %d films and %d ratings.",
                     page_num,
                     len(items),
                     sum(item.rating is not None for item in items),
@@ -148,7 +148,7 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
 
                 if not items:
                     logger.warning(
-                        "کارتی از این صفحه استخراج نشد؛ خالی بودن فهرست یا وضعیت دسترسی سایت را بررسی کنید.",
+                        "No film cards extracted; check whether the list is empty or site access is blocked.",
                         extra={"event": "letterboxd.page.empty"},
                     )
                     break
@@ -160,12 +160,12 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
 
                 if page_num >= max_pages:
                     logger.warning(
-                        "به سقف صفحات رسیدیم؛ صفحهٔ بعدی هنوز وجود دارد و دریافت کامل نیست.",
+                        "Page limit reached; another page exists, so retrieval is incomplete.",
                         extra={"event": "letterboxd.pagination.limited"},
                     )
                     break
                 logger.info(
-                    "صفحهٔ بعدی پیدا شد؛ ادامهٔ پیمایش…",
+                    "Next page found; continuing navigation...",
                     extra={"event": "letterboxd.pagination.next"},
                 )
                 current_url = next_url
@@ -187,7 +187,7 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
             page = self._ensure_page()
             while current_url and page_num <= max_pages:
                 logger.info(
-                    "رفتن به صفحهٔ %d واچ‌لیست: %s",
+                    "Opening watchlist page %d: %s",
                     page_num,
                     current_url,
                     extra={"event": "letterboxd.page.requested"},
@@ -205,7 +205,7 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
                     )
 
                 logger.info(
-                    "صفحه دریافت شد؛ خواندن کارت‌های فیلم و نمره‌ها از HTML…",
+                    "Page received; reading film cards and ratings from HTML...",
                     extra={"event": "letterboxd.page.loaded"},
                 )
                 html_content = page.html
@@ -214,7 +214,7 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
                     default_type=LetterboxdItemType.WATCHLIST,
                 )
                 logger.info(
-                    "استخراج صفحهٔ %d: %d فیلم و %d نمره.",
+                    "Page %d extracted: %d films and %d ratings.",
                     page_num,
                     len(items),
                     sum(item.rating is not None for item in items),
@@ -223,7 +223,7 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
 
                 if not items:
                     logger.warning(
-                        "کارتی از این صفحه استخراج نشد؛ خالی بودن فهرست یا وضعیت دسترسی سایت را بررسی کنید.",
+                        "No film cards extracted; check whether the list is empty or site access is blocked.",
                         extra={"event": "letterboxd.page.empty"},
                     )
                     break
@@ -235,12 +235,12 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
 
                 if page_num >= max_pages:
                     logger.warning(
-                        "به سقف صفحات رسیدیم؛ صفحهٔ بعدی هنوز وجود دارد و دریافت کامل نیست.",
+                        "Page limit reached; another page exists, so retrieval is incomplete.",
                         extra={"event": "letterboxd.pagination.limited"},
                     )
                     break
                 logger.info(
-                    "صفحهٔ بعدی پیدا شد؛ ادامهٔ پیمایش…",
+                    "Next page found; continuing navigation...",
                     extra={"event": "letterboxd.pagination.next"},
                 )
                 current_url = next_url

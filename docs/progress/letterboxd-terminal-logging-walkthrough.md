@@ -15,7 +15,7 @@ clear
 tail -n 0 -F data/logs/cinemashelf.log | rg --line-buffered 'letterboxd\.'
 ```
 
-Then trigger browser sync from the existing web interface. Only subsequent real Letterboxd events appear. Ctrl+C stops the log viewer without stopping the application. Existing logs are retained; nothing is truncated. Logs are emitted as each operation actually executes, with no simulated stage delays. Use a terminal with Persian text support.
+Then trigger browser sync from the existing web interface. Only subsequent real Letterboxd events appear. Ctrl+C stops the log viewer without stopping the application. Existing logs are retained; nothing is truncated. Logs are emitted as each operation actually executes, with no simulated stage delays. Progress messages are in English for terminal presentation. Film titles retain their source language.
 
 ## Verification
 - Relevant scraper/service/activity suite: 11 passing tests, using fake browsers and isolated SQLite.

@@ -144,7 +144,7 @@ class IntegrationsService:
             )
 
         logger.info(
-            "شروع همگام‌سازی Letterboxd؛ سقف پیمایش: %d صفحه برای هر فهرست.",
+            "Starting Letterboxd sync; page limit: %d per list.",
             max_pages,
             extra={"event": "letterboxd.sync.started"},
         )
@@ -158,7 +158,7 @@ class IntegrationsService:
                 scrape, username=username, max_pages=max_pages
             )
             logger.info(
-                "پیمایش سایت تمام شد؛ %d مورد برای تطبیق و ثبت آماده است.",
+                "Site navigation finished; %d items ready for matching and import.",
                 len(items),
                 extra={"event": "letterboxd.scrape.completed"},
             )
@@ -170,7 +170,7 @@ class IntegrationsService:
             )
         except Exception:
             logger.error(
-                "همگام‌سازی متوقف شد؛ دریافت یا ثبت اطلاعات با خطا روبه‌رو شد.",
+                "Sync stopped; data retrieval or import failed.",
                 extra={"event": "letterboxd.sync.failed"},
             )
             raise
@@ -277,7 +277,7 @@ class IntegrationsService:
         failed_errors: list[dict[str, Any]] = []
 
         logger.info(
-            "شروع تطبیق و ثبت %d مورد در کتابخانه؛ %d نمره استخراج شده است.",
+            "Starting library matching and import: %d items, %d extracted ratings.",
             len(items),
             ratings_count,
             extra={"event": "letterboxd.import.started"},
@@ -286,7 +286,7 @@ class IntegrationsService:
             items_processed += 1
             try:
                 logger.info(
-                    "تطبیق فیلم %d از %d: %s (%s)",
+                    "Matching film %d of %d: %s (%s)",
                     items_processed,
                     len(items),
                     item.title,
@@ -357,7 +357,7 @@ class IntegrationsService:
 
         logger.log(
             logging.INFO if items_failed == 0 else logging.WARNING,
-            "پایان ثبت: %d بررسی، %d ایجاد، %d به‌روزرسانی، %d بدون تغییر، %d ناموفق.",
+            "Import committed: %d processed, %d created, %d updated, %d unchanged, %d failed.",
             items_processed,
             items_created,
             items_updated,
