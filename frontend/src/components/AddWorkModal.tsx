@@ -1,14 +1,27 @@
-import React, { useState } from 'react';
-import { Search, Plus, Bookmark, Check, Loader2, X, Film, Tv, Star } from 'lucide-react';
-import { useSearchAndAddWork } from '../hooks/useSearchAndAddWork';
-import { getTmdbImageUrl, WorkType } from '../types/api';
+import React, { useState } from "react";
+import {
+  Search,
+  Plus,
+  Bookmark,
+  Check,
+  Loader2,
+  X,
+  Film,
+  Tv,
+  Star,
+} from "lucide-react";
+import { useSearchAndAddWork } from "../hooks/useSearchAndAddWork";
+import { getTmdbImageUrl, WorkType } from "../types/api";
 
 interface AddWorkModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-export const AddWorkModal: React.FC<AddWorkModalProps> = ({ isOpen, onClose }) => {
+export const AddWorkModal: React.FC<AddWorkModalProps> = ({
+  isOpen,
+  onClose,
+}) => {
   const {
     queryText,
     setQueryText,
@@ -20,8 +33,12 @@ export const AddWorkModal: React.FC<AddWorkModalProps> = ({ isOpen, onClose }) =
     addToWatchlist,
   } = useSearchAndAddWork();
 
-  const [addedLibraryIds, setAddedLibraryIds] = useState<Set<number>>(new Set());
-  const [addedWatchlistIds, setAddedWatchlistIds] = useState<Set<number>>(new Set());
+  const [addedLibraryIds, setAddedLibraryIds] = useState<Set<number>>(
+    new Set(),
+  );
+  const [addedWatchlistIds, setAddedWatchlistIds] = useState<Set<number>>(
+    new Set(),
+  );
   const [loadingActionId, setLoadingActionId] = useState<string | null>(null);
 
   if (!isOpen) return null;
@@ -32,7 +49,7 @@ export const AddWorkModal: React.FC<AddWorkModalProps> = ({ isOpen, onClose }) =
       await addToLibrary(tmdbId);
       setAddedLibraryIds((prev) => new Set(prev).add(tmdbId));
     } catch (err) {
-      console.error('Failed to add to library:', err);
+      console.error("Failed to add to library:", err);
     } finally {
       setLoadingActionId(null);
     }
@@ -44,7 +61,7 @@ export const AddWorkModal: React.FC<AddWorkModalProps> = ({ isOpen, onClose }) =
       await addToWatchlist(tmdbId);
       setAddedWatchlistIds((prev) => new Set(prev).add(tmdbId));
     } catch (err) {
-      console.error('Failed to add to watchlist:', err);
+      console.error("Failed to add to watchlist:", err);
     } finally {
       setLoadingActionId(null);
     }
@@ -63,14 +80,17 @@ export const AddWorkModal: React.FC<AddWorkModalProps> = ({ isOpen, onClose }) =
               <Search className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-white">جستجو و افزودن فیلم از TMDB</h2>
+              <h2 className="text-sm font-bold text-white"> Find a film </h2>
               <p className="text-[11px] text-slate-400">
-                عنوان فیلم یا سریال را جستجو کرده و به کتابخانه یا واچ‌لیست خود اضافه کنید
+                {" "}
+                Search TMDB and add a film or series to your library or
+                watchlist.{" "}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
+            aria-label="Close dialog"
             className="w-8 h-8 rounded-lg hover:bg-slate-800 flex items-center justify-center text-slate-400 hover:text-white transition"
           >
             <X className="w-4 h-4" />
@@ -87,7 +107,7 @@ export const AddWorkModal: React.FC<AddWorkModalProps> = ({ isOpen, onClose }) =
                 value={queryText}
                 onChange={(e) => setQueryText(e.target.value)}
                 autoFocus
-                placeholder="نام انگلیسی یا فارسی اثر (مثلاً: Dune, Oppenheimer, Interstellar)..."
+                placeholder="Search titles, e.g. Dune or Interstellar..."
                 className="w-full bg-shelf-card border border-shelf-border rounded-xl pr-10 pl-4 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-shelf-amber"
               />
             </div>
@@ -96,27 +116,27 @@ export const AddWorkModal: React.FC<AddWorkModalProps> = ({ isOpen, onClose }) =
             <div className="flex bg-shelf-card border border-shelf-border rounded-xl p-1 shrink-0">
               <button
                 type="button"
-                onClick={() => setSelectedType('MOVIE')}
+                onClick={() => setSelectedType("MOVIE")}
                 className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition ${
-                  selectedType === 'MOVIE'
-                    ? 'bg-shelf-amber text-black font-bold'
-                    : 'text-slate-400 hover:text-white'
+                  selectedType === "MOVIE"
+                    ? "bg-shelf-amber text-black font-bold"
+                    : "text-slate-400 hover:text-white"
                 }`}
               >
                 <Film className="w-3.5 h-3.5" />
-                <span>فیلم</span>
+                <span> Movie </span>
               </button>
               <button
                 type="button"
-                onClick={() => setSelectedType('SHOW')}
+                onClick={() => setSelectedType("SHOW")}
                 className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition ${
-                  selectedType === 'SHOW'
-                    ? 'bg-shelf-amber text-black font-bold'
-                    : 'text-slate-400 hover:text-white'
+                  selectedType === "SHOW"
+                    ? "bg-shelf-amber text-black font-bold"
+                    : "text-slate-400 hover:text-white"
                 }`}
               >
                 <Tv className="w-3.5 h-3.5" />
-                <span>سریال</span>
+                <span> TV series </span>
               </button>
             </div>
           </div>
@@ -127,19 +147,25 @@ export const AddWorkModal: React.FC<AddWorkModalProps> = ({ isOpen, onClose }) =
           {isSearching && (
             <div className="py-12 flex flex-col items-center justify-center gap-2 text-slate-400">
               <Loader2 className="w-6 h-6 animate-spin text-shelf-amber" />
-              <span className="text-xs">در حال جستجو در پایگاه داده TMDB...</span>
+              <span className="text-xs"> Searching TMDB... </span>
             </div>
           )}
 
-          {!isSearching && queryText.trim().length >= 2 && searchResults.length === 0 && (
-            <div className="py-12 text-center text-slate-400 text-xs">
-              نتیجه‌ای برای <strong className="text-slate-200">«{queryText}»</strong> یافت نشد.
-            </div>
-          )}
+          {!isSearching &&
+            queryText.trim().length >= 2 &&
+            searchResults.length === 0 && (
+              <div className="py-12 text-center text-slate-400 text-xs">
+                {" "}
+                No results for{" "}
+                <strong className="text-slate-200">«{queryText}»</strong> were
+                found.{" "}
+              </div>
+            )}
 
           {!isSearching && queryText.trim().length < 2 && (
             <div className="py-12 text-center text-slate-500 text-xs">
-              حداقل دو حرف برای جستجو تایپ کنید.
+              {" "}
+              Type at least two characters to search.{" "}
             </div>
           )}
 
@@ -156,14 +182,16 @@ export const AddWorkModal: React.FC<AddWorkModalProps> = ({ isOpen, onClose }) =
                   className="p-3 rounded-xl bg-shelf-bg/70 border border-shelf-border/80 flex gap-3.5 items-center hover:border-slate-600 transition"
                 >
                   <img
-                    src={getTmdbImageUrl(result.poster_path, 'w185')}
+                    src={getTmdbImageUrl(result.poster_path, "w185")}
                     alt={result.title}
                     className="w-14 h-20 rounded-lg object-cover bg-slate-800 shrink-0 border border-white/5"
                   />
 
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-bold text-white truncate">{result.title}</h3>
+                      <h3 className="text-sm font-bold text-white truncate">
+                        {result.title}
+                      </h3>
                       {result.release_year && (
                         <span className="text-xs text-slate-400 font-mono">
                           ({result.release_year})
@@ -171,11 +199,15 @@ export const AddWorkModal: React.FC<AddWorkModalProps> = ({ isOpen, onClose }) =
                       )}
                     </div>
 
-                    {result.original_title && result.original_title !== result.title && (
-                      <p className="text-[11px] text-slate-400 font-mono truncate" dir="ltr">
-                        {result.original_title}
-                      </p>
-                    )}
+                    {result.original_title &&
+                      result.original_title !== result.title && (
+                        <p
+                          className="text-[11px] text-slate-400 font-mono truncate"
+                          dir="ltr"
+                        >
+                          {result.original_title}
+                        </p>
+                      )}
 
                     <div className="flex items-center gap-3 text-[11px] text-slate-400">
                       {result.vote_average && (
@@ -204,8 +236,8 @@ export const AddWorkModal: React.FC<AddWorkModalProps> = ({ isOpen, onClose }) =
                       disabled={inLib || isLibLoading}
                       className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
                         inLib
-                          ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                          : 'bg-shelf-amber hover:bg-shelf-amberHover text-black font-bold shadow-md shadow-shelf-amber/10'
+                          ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                          : "bg-shelf-amber hover:bg-shelf-amberHover text-black font-bold shadow-md shadow-shelf-amber/10"
                       }`}
                     >
                       {isLibLoading ? (
@@ -215,7 +247,7 @@ export const AddWorkModal: React.FC<AddWorkModalProps> = ({ isOpen, onClose }) =
                       ) : (
                         <Plus className="w-3.5 h-3.5" />
                       )}
-                      <span>{inLib ? 'در کتابخانه' : 'افزودن به آرشیو'}</span>
+                      <span>{inLib ? "In library" : "Add to library"}</span>
                     </button>
 
                     <button
@@ -223,8 +255,8 @@ export const AddWorkModal: React.FC<AddWorkModalProps> = ({ isOpen, onClose }) =
                       disabled={inWl || isWlLoading}
                       className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition border ${
                         inWl
-                          ? 'bg-purple-500/20 text-purple-300 border-purple-500/30'
-                          : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+                          ? "bg-purple-500/20 text-purple-300 border-purple-500/30"
+                          : "bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700"
                       }`}
                     >
                       {isWlLoading ? (
@@ -234,7 +266,7 @@ export const AddWorkModal: React.FC<AddWorkModalProps> = ({ isOpen, onClose }) =
                       ) : (
                         <Bookmark className="w-3.5 h-3.5" />
                       )}
-                      <span>{inWl ? 'در واچ‌لیست' : 'واچ‌لیست'}</span>
+                      <span>{inWl ? "In watchlist" : "Watchlist"}</span>
                     </button>
                   </div>
                 </div>

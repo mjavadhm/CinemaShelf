@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import React, { useState } from "react";
+import { useParams, Link } from "react-router-dom";
 import {
   ArrowRight,
   Play,
@@ -16,14 +16,17 @@ import {
   Search,
   Globe,
   RefreshCw,
-} from 'lucide-react';
-import { RematchModal } from '../components/RematchModal';
-import { useWorkDetails } from '../hooks/useWorkDetails';
-import { usePersonalActions } from '../hooks/usePersonalActions';
-import { usePlaybackLaunch } from '../hooks/usePlaybackLaunch';
-import { useSearchAndAddWork, useWorkReleases } from '../hooks/useSearchAndAddWork';
-import { rateMovieOnLetterboxd } from '../api/endpoints';
-import { getTmdbImageUrl } from '../types/api';
+} from "lucide-react";
+import { RematchModal } from "../components/RematchModal";
+import { useWorkDetails } from "../hooks/useWorkDetails";
+import { usePersonalActions } from "../hooks/usePersonalActions";
+import { usePlaybackLaunch } from "../hooks/usePlaybackLaunch";
+import {
+  useSearchAndAddWork,
+  useWorkReleases,
+} from "../hooks/useSearchAndAddWork";
+import { rateMovieOnLetterboxd } from "../api/endpoints";
+import { getTmdbImageUrl } from "../types/api";
 
 export const MovieDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -38,17 +41,34 @@ export const MovieDetailsPage: React.FC = () => {
     refetchAll,
   } = useWorkDetails(id);
 
-  const { rateWork, toggleWatchlist, isRating, isTogglingWatchlist } = usePersonalActions(work?.id);
-  const { openMediaFile, openWork, openFileLocation, isOpening, isOpeningLocation } = usePlaybackLaunch();
-  const { discoverReleases, isDiscoveringReleases, triggerDownload, isTriggeringDownload } = useSearchAndAddWork();
+  const { rateWork, toggleWatchlist, isRating, isTogglingWatchlist } =
+    usePersonalActions(work?.id);
+  const {
+    openMediaFile,
+    openWork,
+    openFileLocation,
+    isOpening,
+    isOpeningLocation,
+  } = usePlaybackLaunch();
+  const {
+    discoverReleases,
+    isDiscoveringReleases,
+    triggerDownload,
+    isTriggeringDownload,
+  } = useSearchAndAddWork();
   const { data: discoveredReleases } = useWorkReleases(work?.id);
 
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [playbackFeedback, setPlaybackFeedback] = useState<string | null>(null);
-  const [downloadSuccessId, setDownloadSuccessId] = useState<number | null>(null);
+  const [downloadSuccessId, setDownloadSuccessId] = useState<number | null>(
+    null,
+  );
   const [hoverRating, setHoverRating] = useState<number | null>(null);
-  const [isSubmittingToLetterboxd, setIsSubmittingToLetterboxd] = useState(false);
-  const [letterboxdFeedback, setLetterboxdFeedback] = useState<string | null>(null);
+  const [isSubmittingToLetterboxd, setIsSubmittingToLetterboxd] =
+    useState(false);
+  const [letterboxdFeedback, setLetterboxdFeedback] = useState<string | null>(
+    null,
+  );
   const [isRematchOpen, setIsRematchOpen] = useState(false);
 
   const handleRateOnLetterboxd = async () => {
@@ -57,15 +77,18 @@ export const MovieDetailsPage: React.FC = () => {
     try {
       setIsSubmittingToLetterboxd(true);
       setLetterboxdFeedback(null);
-      const res = await rateMovieOnLetterboxd(work.id, Math.round(ratingToSubmit));
-      setLetterboxdFeedback(res.message || 'نمره در Letterboxd ثبت شد!');
+      const res = await rateMovieOnLetterboxd(
+        work.id,
+        Math.round(ratingToSubmit),
+      );
+      setLetterboxdFeedback(res.message || "Rating saved to Letterboxd.");
       refetchAll();
       setTimeout(() => setLetterboxdFeedback(null), 4000);
     } catch (err: any) {
       const msg =
         err.response?.data?.error?.message ||
         err.message ||
-        'خطا در ثبت نمره در Letterboxd';
+        "Unable to save the rating to Letterboxd.";
       setLetterboxdFeedback(msg);
       setTimeout(() => setLetterboxdFeedback(null), 6000);
     } finally {
@@ -92,7 +115,7 @@ export const MovieDetailsPage: React.FC = () => {
       }
       setTimeout(() => setPlaybackFeedback(null), 3000);
     } catch (err: any) {
-      setPlaybackFeedback('خطا در اجرای پلیر');
+      setPlaybackFeedback("Unable to launch the media player.");
       setTimeout(() => setPlaybackFeedback(null), 3000);
     }
   };
@@ -101,7 +124,7 @@ export const MovieDetailsPage: React.FC = () => {
     try {
       await openFileLocation(fileId);
     } catch (err) {
-      console.error('Failed to open location:', err);
+      console.error("Failed to open location:", err);
     }
   };
 
@@ -122,11 +145,14 @@ export const MovieDetailsPage: React.FC = () => {
       await discoverReleases(work.id);
       refetchAll();
     } catch (err) {
-      console.error('Failed to discover Zarfilm releases:', err);
+      console.error("Failed to discover Zarfilm releases:", err);
     }
   };
 
-  const handleDownloadRelease = async (releaseId: number, downloadUrl: string) => {
+  const handleDownloadRelease = async (
+    releaseId: number,
+    downloadUrl: string,
+  ) => {
     if (!libraryItem) return;
     try {
       await triggerDownload({
@@ -137,7 +163,7 @@ export const MovieDetailsPage: React.FC = () => {
       setDownloadSuccessId(releaseId);
       setTimeout(() => setDownloadSuccessId(null), 3000);
     } catch (err) {
-      console.error('Failed to queue download:', err);
+      console.error("Failed to queue download:", err);
     }
   };
 
@@ -145,7 +171,7 @@ export const MovieDetailsPage: React.FC = () => {
     return (
       <div className="py-24 flex flex-col items-center justify-center gap-3 text-slate-400">
         <Loader2 className="w-8 h-8 animate-spin text-shelf-amber" />
-        <span className="text-sm">در حال بارگذاری اطلاعات فیلم و فایل‌های آرشیو...</span>
+        <span className="text-sm"> Loading film details... </span>
       </div>
     );
   }
@@ -153,13 +179,17 @@ export const MovieDetailsPage: React.FC = () => {
   if (isError || !work) {
     return (
       <div className="p-8 text-center bg-shelf-card border border-shelf-border rounded-2xl max-w-md mx-auto space-y-4">
-        <p className="text-red-400 font-bold text-sm">فیلم مورد نظر یافت نشد</p>
-        <p className="text-xs text-slate-400">{(error as any)?.message || 'شناسه فیلم معتبر نیست.'}</p>
+        <p className="text-red-400 font-bold text-sm"> Film not found </p>
+        <p className="text-xs text-slate-400">
+          {(error as any)?.message ||
+            "This film could not be found in your library."}
+        </p>
         <Link
           to="/"
           className="inline-block px-4 py-2 rounded-lg bg-slate-800 text-xs text-slate-200 hover:text-white"
         >
-          بازگشت به کتابخانه
+          {" "}
+          Back to library{" "}
         </Link>
       </div>
     );
@@ -167,18 +197,22 @@ export const MovieDetailsPage: React.FC = () => {
 
   // Find director from credits
   const directorCredit = (work.credits || []).find(
-    (c) => c.credit_type === 'CREW' && (c.job === 'Director' || c.department === 'Directing')
+    (c) =>
+      c.credit_type === "CREW" &&
+      (c.job === "Director" || c.department === "Directing"),
   );
-  const directorName = directorCredit?.person.persian_name || directorCredit?.person.name || 'نامشخص';
+  const directorName = directorCredit?.person.name || "Unknown";
 
   // Best resolution available
-  const bestResolution = mediaFiles.some((f) => f.resolution?.includes('2160') || f.resolution?.includes('4K'))
-    ? '4K UHD'
-    : mediaFiles.some((f) => f.resolution?.includes('1080'))
-    ? '1080p'
-    : mediaFiles.length > 0
-    ? '720p'
-    : 'در انتظار دانلود';
+  const bestResolution = mediaFiles.some(
+    (f) => f.resolution?.includes("2160") || f.resolution?.includes("4K"),
+  )
+    ? "4K UHD"
+    : mediaFiles.some((f) => f.resolution?.includes("1080"))
+      ? "1080p"
+      : mediaFiles.length > 0
+        ? "720p"
+        : "Wanted";
 
   const inWatchlist = personalRecord?.in_watchlist ?? false;
   const currentRating = personalRecord?.user_rating;
@@ -192,7 +226,7 @@ export const MovieDetailsPage: React.FC = () => {
           className="inline-flex items-center gap-2 text-xs font-medium text-slate-300 hover:text-shelf-amber bg-shelf-card border border-shelf-border px-3.5 py-2 rounded-lg transition"
         >
           <ArrowRight className="w-4 h-4" />
-          <span>بازگشت به کتابخانه</span>
+          <span> Back to library </span>
         </Link>
 
         {playbackFeedback && (
@@ -205,7 +239,7 @@ export const MovieDetailsPage: React.FC = () => {
       {/* Hero Section */}
       <div className="bg-shelf-card border border-shelf-border rounded-2xl p-6 flex flex-col md:flex-row gap-7 shadow-xl">
         <img
-          src={getTmdbImageUrl(work.poster_path, 'w500')}
+          src={getTmdbImageUrl(work.poster_path, "w500")}
           alt={work.title}
           className="w-48 md:w-56 rounded-xl object-cover shadow-2xl shrink-0 mx-auto md:mx-0 border border-white/10 bg-slate-900"
         />
@@ -221,21 +255,27 @@ export const MovieDetailsPage: React.FC = () => {
                   key={g.id}
                   className="px-2.5 py-0.5 rounded bg-slate-800 text-slate-300 text-xs"
                 >
-                  {g.persian_name || g.name}
+                  {g.name}
                 </span>
               ))}
             </div>
 
             <div>
               <h1 className="text-2xl md:text-3xl font-extrabold text-white">
-                {work.persian_title || work.title}{' '}
-                <span className="text-slate-400 font-mono text-xl font-normal" dir="ltr">
+                {work.title}{" "}
+                <span
+                  className="text-slate-400 font-mono text-xl font-normal"
+                  dir="ltr"
+                >
                   ({work.title})
                 </span>
               </h1>
               <p className="text-sm text-slate-400 mt-1">
-                کارگردان: <strong className="text-slate-200">{directorName}</strong> • محصول سال{' '}
-                {work.release_year || '—'} {work.runtime_minutes ? `• ${work.runtime_minutes} دقیقه` : ''}
+                {" "}
+                Directed by{" "}
+                <strong className="text-slate-200">{directorName}</strong> ·
+                Released {work.release_year || "—"}{" "}
+                {work.runtime_minutes ? `• ${work.runtime_minutes}min` : ""}
               </p>
             </div>
 
@@ -243,9 +283,9 @@ export const MovieDetailsPage: React.FC = () => {
             <div className="grid grid-cols-3 gap-3 max-w-md pt-1">
               {/* Personal Rating */}
               <div className="bg-shelf-bg border border-shelf-border rounded-xl p-3 text-center">
-                <div className="text-[11px] text-slate-400">امتیاز شخصی</div>
+                <div className="text-[11px] text-slate-400"> My rating </div>
                 <div className="text-lg font-bold text-shelf-amber font-mono mt-0.5">
-                  {currentRating ? `${currentRating}/10` : '—'}
+                  {currentRating ? `${currentRating}/10` : "—"}
                 </div>
               </div>
 
@@ -253,7 +293,7 @@ export const MovieDetailsPage: React.FC = () => {
               <div className="bg-shelf-bg border border-shelf-border rounded-xl p-3 text-center">
                 <div className="text-[11px] text-slate-400">TMDB</div>
                 <div className="text-lg font-bold text-emerald-400 font-mono mt-0.5">
-                  ★ {work.tmdb_rating ? work.tmdb_rating.toFixed(1) : '—'}
+                  ★ {work.tmdb_rating ? work.tmdb_rating.toFixed(1) : "—"}
                 </div>
               </div>
 
@@ -261,7 +301,7 @@ export const MovieDetailsPage: React.FC = () => {
               <div className="bg-shelf-bg border border-shelf-border rounded-xl p-3 text-center">
                 <div className="text-[11px] text-slate-400">IMDb</div>
                 <div className="text-lg font-bold text-amber-400 font-mono mt-0.5">
-                  ★ {work.imdb_rating ? work.imdb_rating.toFixed(1) : '—'}
+                  ★ {work.imdb_rating ? work.imdb_rating.toFixed(1) : "—"}
                 </div>
               </div>
             </div>
@@ -269,12 +309,17 @@ export const MovieDetailsPage: React.FC = () => {
             {/* Interactive User Rating Row */}
             <div className="bg-shelf-bg/60 border border-shelf-border/80 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 max-w-lg">
               <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-300 font-medium">امتیاز دهید:</span>
+                <span className="text-xs text-slate-300 font-medium">
+                  {" "}
+                  Your rating:{" "}
+                </span>
                 <div className="flex items-center gap-1" dir="ltr">
                   {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((star) => {
                     const active =
                       (hoverRating !== null && star <= hoverRating) ||
-                      (hoverRating === null && currentRating != null && star <= Math.round(currentRating));
+                      (hoverRating === null &&
+                        currentRating != null &&
+                        star <= Math.round(currentRating));
                     return (
                       <button
                         key={star}
@@ -283,13 +328,13 @@ export const MovieDetailsPage: React.FC = () => {
                         onMouseLeave={() => setHoverRating(null)}
                         disabled={isRating}
                         className="p-0.5 text-slate-600 hover:scale-125 transition-transform"
-                        title={`${star} از ۱۰`}
+                        title={`${star}/ 10`}
                       >
                         <Star
                           className={`w-3.5 h-3.5 ${
                             active
-                              ? 'text-shelf-amber fill-shelf-amber'
-                              : 'text-slate-600'
+                              ? "text-shelf-amber fill-shelf-amber"
+                              : "text-slate-600"
                           }`}
                         />
                       </button>
@@ -305,8 +350,8 @@ export const MovieDetailsPage: React.FC = () => {
                 disabled={isSubmittingToLetterboxd || !currentRating}
                 title={
                   currentRating
-                    ? `ثبت نمره ${Math.round(currentRating)} از ۱۰ در Letterboxd با مرورگر`
-                    : 'ابتدا نمره دهید تا در Letterboxd ثبت شود'
+                    ? `Save rating${Math.round(currentRating)}/ 10 to Letterboxd using the browser`
+                    : "Choose a rating before saving to Letterboxd"
                 }
                 className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 text-[11px] font-medium flex items-center gap-1.5 transition disabled:opacity-40"
               >
@@ -315,7 +360,7 @@ export const MovieDetailsPage: React.FC = () => {
                 ) : (
                   <Globe className="w-3 h-3" />
                 )}
-                <span>ثبت در Letterboxd</span>
+                <span> Save to Letterboxd </span>
               </button>
             </div>
 
@@ -345,7 +390,7 @@ export const MovieDetailsPage: React.FC = () => {
                 ) : (
                   <Play className="w-4 h-4 fill-current" />
                 )}
-                <span>پخش مستقیم فیلم ({bestResolution})</span>
+                <span> Play film ( {bestResolution})</span>
               </button>
             ) : null}
 
@@ -355,12 +400,14 @@ export const MovieDetailsPage: React.FC = () => {
               disabled={isTogglingWatchlist}
               className={`px-4 py-2.5 rounded-xl border text-xs font-medium flex items-center gap-2 transition ${
                 inWatchlist
-                  ? 'bg-purple-500/20 text-purple-300 border-purple-500/40'
-                  : 'bg-shelf-bg hover:bg-slate-800 text-slate-200 border-shelf-border'
+                  ? "bg-purple-500/20 text-purple-300 border-purple-500/40"
+                  : "bg-shelf-bg hover:bg-slate-800 text-slate-200 border-shelf-border"
               }`}
             >
               <Bookmark className="w-4 h-4" />
-              <span>{inWatchlist ? 'در واچ‌لیست شما' : 'افزودن به واچ‌لیست'}</span>
+              <span>
+                {inWatchlist ? "In your watchlist" : "Add to watchlist"}
+              </span>
             </button>
 
             {/* Discover Zarfilm Releases Button */}
@@ -374,17 +421,17 @@ export const MovieDetailsPage: React.FC = () => {
               ) : (
                 <Search className="w-4 h-4" />
               )}
-              <span>جستجوی لینک‌های دانلود (زرفیلم)</span>
+              <span> Find releases on Zarfilm </span>
             </button>
 
             {/* Rematch Button */}
             <button
               onClick={() => setIsRematchOpen(true)}
               className="px-4 py-2.5 rounded-xl bg-shelf-bg hover:bg-slate-800 text-rose-300 hover:text-rose-200 border border-shelf-border text-xs font-medium flex items-center gap-2 transition"
-              title="اگر فایل این فیلم اشتباهی شناسایی شده، می‌توانید فیلم صحیح را از TMDB انتخاب کنید"
+              title="Choose the correct title from TMDB if this media was matched incorrectly"
             >
               <RefreshCw className="w-4 h-4" />
-              <span>تصحیح تطابق فیلم (Rematch)</span>
+              <span> Correct movie match </span>
             </button>
           </div>
         </div>
@@ -396,7 +443,13 @@ export const MovieDetailsPage: React.FC = () => {
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
               <Download className="w-5 h-5 text-shelf-amber" />
-              <span>لینک‌های دانلود کشف شده از زرفیلم ({discoveredReleases.length} نسخه)</span>
+              <span>
+                {" "}
+                Available releases from Zarfilm ( {
+                  discoveredReleases.length
+                }{" "}
+                versions){" "}
+              </span>
             </h2>
           </div>
 
@@ -410,7 +463,7 @@ export const MovieDetailsPage: React.FC = () => {
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="px-2 py-0.5 rounded bg-shelf-amber/15 text-shelf-amber border border-shelf-amber/30 text-xs font-mono font-bold">
-                        {rel.resolution || rel.quality_label || 'نسخه دانلود'}
+                        {rel.resolution || rel.quality_label || "Release"}
                       </span>
                       {rel.encoder && (
                         <span className="text-xs text-slate-300 font-mono">
@@ -419,46 +472,58 @@ export const MovieDetailsPage: React.FC = () => {
                       )}
                     </div>
                     <div className="text-xs text-slate-400 font-mono">
-                      حجم: {rel.size_text || `${rel.size_bytes ? (rel.size_bytes / (1024 * 1024 * 1024)).toFixed(2) : '—'} GB`}
+                      {" "}
+                      Size:{" "}
+                      {rel.size_text ||
+                        `${rel.size_bytes ? (rel.size_bytes / (1024 * 1024 * 1024)).toFixed(2) : "—"} GB`}
                     </div>
                   </div>
 
                   <div className="flex items-center gap-1.5 text-[10px]">
                     {rel.has_persian_sub && (
                       <span className="px-2 py-0.5 rounded bg-blue-500/15 text-blue-400 border border-blue-500/30">
-                        زیرنویس فارسی
+                        {" "}
+                        Persian subtitles{" "}
                       </span>
                     )}
                     {rel.is_dubbed && (
                       <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">
-                        دوبله
+                        {" "}
+                        Dubbed{" "}
                       </span>
                     )}
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-shelf-border/60">
-                  <span className="text-[11px] text-slate-500 truncate font-mono max-w-[200px]" dir="ltr">
+                  <span
+                    className="text-[11px] text-slate-500 truncate font-mono max-w-[200px]"
+                    dir="ltr"
+                  >
                     {rel.download_url}
                   </span>
                   <button
-                    onClick={() => handleDownloadRelease(rel.id, rel.download_url)}
-                    disabled={isTriggeringDownload || downloadSuccessId === rel.id}
+                    onClick={() =>
+                      handleDownloadRelease(rel.id, rel.download_url)
+                    }
+                    disabled={
+                      isTriggeringDownload || downloadSuccessId === rel.id
+                    }
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
                       downloadSuccessId === rel.id
-                        ? 'bg-emerald-500 text-black'
-                        : 'bg-shelf-amber hover:bg-shelf-amberHover text-black'
+                        ? "bg-emerald-500 text-black"
+                        : "bg-shelf-amber hover:bg-shelf-amberHover text-black"
                     }`}
                   >
                     {downloadSuccessId === rel.id ? (
                       <>
                         <Check className="w-3.5 h-3.5" />
-                        <span>ارسال شد</span>
+                        <span> Queued </span>
                       </>
                     ) : (
                       <>
                         <Download className="w-3.5 h-3.5" />
-                        <span>دانلود با Aria2</span>
+                        <span> Download with Aria2 </span>
                       </>
                     )}
                   </button>
@@ -474,23 +539,28 @@ export const MovieDetailsPage: React.FC = () => {
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
             <HardDrive className="w-5 h-5 text-shelf-amber" />
-            <span>مدیریت چندفایلی و نسخه‌های آرشیو ({mediaFiles.length} نسخه)</span>
+            <span>
+              {" "}
+              Media files & versions ( {mediaFiles.length} versions){" "}
+            </span>
           </h2>
           <button
             onClick={() => setIsRematchOpen(true)}
             className="px-3 py-1.5 rounded-lg bg-shelf-card hover:bg-slate-800 text-rose-300 border border-shelf-border text-xs flex items-center gap-1.5 transition"
-            title="انتقال فایل‌های این فیلم به فیلم دیگر از TMDB"
+            title="Relink these media files to a different title from TMDB"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            <span>تصحیح فیلم (Rematch)</span>
+            <span> Correct match </span>
           </button>
         </div>
 
         {mediaFiles.length === 0 ? (
           <div className="p-8 text-center bg-shelf-card border border-shelf-border rounded-xl text-slate-400 text-xs space-y-2">
-            <p>هنوز فایل فیزیکی برای این فیلم ثبت نشده است.</p>
+            <p> No media files linked to this film yet. </p>
             <p className="text-slate-500">
-              می‌توانید از بخش «جستجوی لینک‌های دانلود» کیفیتی را انتخاب و با Aria2 دانلود نمایید.
+              {" "}
+              Find available releases above, then choose a version to download
+              with Aria2.{" "}
             </p>
           </div>
         ) : (
@@ -500,25 +570,28 @@ export const MovieDetailsPage: React.FC = () => {
                 key={file.id}
                 className={`rounded-xl border p-5 space-y-4 ${
                   file.is_online
-                    ? 'bg-shelf-card border-emerald-500/30'
-                    : 'bg-shelf-card/60 border-red-500/30 opacity-85'
+                    ? "bg-shelf-card border-emerald-500/30"
+                    : "bg-shelf-card/60 border-red-500/30 opacity-85"
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="flex items-center gap-2.5">
                     <span
                       className={`w-2.5 h-2.5 rounded-full ${
-                        file.is_online ? 'bg-emerald-400' : 'bg-red-400'
+                        file.is_online ? "bg-emerald-400" : "bg-red-400"
                       }`}
                     />
                     <span className="font-bold text-sm text-white">
                       {file.is_online
-                        ? 'نسخه آنلاین — آماده پخش مستقیم'
-                        : 'نسخه آرشیو (آفلاین) — در انتظار اتصال هارد دیسک'}
+                        ? "Available — ready to play"
+                        : "Offline archive — reconnect the drive to play"}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2 font-mono text-xs" dir="ltr">
+                  <div
+                    className="flex items-center gap-2 font-mono text-xs"
+                    dir="ltr"
+                  >
                     {file.resolution && (
                       <span className="px-2.5 py-1 rounded bg-shelf-bg border border-shelf-border text-shelf-amber font-bold">
                         {file.resolution}
@@ -531,7 +604,10 @@ export const MovieDetailsPage: React.FC = () => {
                     )}
                     {file.file_size_bytes && (
                       <span className="px-2.5 py-1 rounded bg-shelf-bg border border-shelf-border text-emerald-400">
-                        {(file.file_size_bytes / (1024 * 1024 * 1024)).toFixed(2)} GB
+                        {(file.file_size_bytes / (1024 * 1024 * 1024)).toFixed(
+                          2,
+                        )}{" "}
+                        GB
                       </span>
                     )}
                   </div>
@@ -547,7 +623,7 @@ export const MovieDetailsPage: React.FC = () => {
                     <button
                       onClick={() => handleOpenFileLocation(file.id)}
                       className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center gap-1.5 text-[11px] transition"
-                      title="باز کردن پوشه در فایل منیجر سیستم"
+                      title="Show in file manager"
                     >
                       <FolderOpen className="w-3.5 h-3.5 text-shelf-amber" />
                       <span>Open Folder</span>
@@ -581,7 +657,7 @@ export const MovieDetailsPage: React.FC = () => {
         <section className="space-y-4">
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
             <Users className="w-5 h-5 text-shelf-amber" />
-            <span>بازیگران و عوامل شاخص</span>
+            <span> Cast & crew </span>
           </h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
             {(work.credits || []).map((credit) => (
@@ -591,21 +667,24 @@ export const MovieDetailsPage: React.FC = () => {
                 className="group bg-shelf-card border border-shelf-border rounded-xl overflow-hidden flex flex-col hover:border-shelf-amber/60 transition shadow-md"
               >
                 <img
-                  src={getTmdbImageUrl(credit.person.profile_path, 'w300')}
+                  src={getTmdbImageUrl(credit.person.profile_path, "w300")}
                   alt={credit.person.name}
                   className="w-full h-44 object-cover bg-slate-900 group-hover:scale-105 transition-transform duration-300"
                 />
                 <div className="p-3 space-y-1">
                   <div className="font-bold text-xs text-white group-hover:text-shelf-amber transition">
-                    {credit.person.persian_name || credit.person.name}
+                    {credit.person.name}
                   </div>
-                  <div className="text-[11px] text-slate-400 font-mono truncate" dir="ltr">
+                  <div
+                    className="text-[11px] text-slate-400 font-mono truncate"
+                    dir="ltr"
+                  >
                     {credit.person.name}
                   </div>
                   <div className="text-[11px] text-shelf-amber pt-1 truncate">
-                    {credit.credit_type === 'CREW'
+                    {credit.credit_type === "CREW"
                       ? credit.job || credit.department
-                      : credit.character_name || 'بازیگر'}
+                      : credit.character_name || "Actor"}
                   </div>
                 </div>
               </Link>

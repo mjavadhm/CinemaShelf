@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState } from "react";
 import {
   Library as LibraryIcon,
   FolderPlus,
@@ -14,10 +14,10 @@ import {
   Tv,
   CheckCircle2,
   AlertCircle,
-} from 'lucide-react';
-import { useLibraries } from '../hooks/useLibraries';
-import { FolderBrowserModal } from './FolderBrowserModal';
-import { Library } from '../types/api';
+} from "lucide-react";
+import { useLibraries } from "../hooks/useLibraries";
+import { FolderBrowserModal } from "./FolderBrowserModal";
+import { Library } from "../types/api";
 
 interface Props {
   isOpen: boolean;
@@ -43,13 +43,13 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
 
   // New Library Form state
   const [isAddingLibrary, setIsAddingLibrary] = useState(false);
-  const [newLibName, setNewLibName] = useState('');
-  const [newLibType, setNewLibType] = useState('MOVIE');
+  const [newLibName, setNewLibName] = useState("");
+  const [newLibType, setNewLibType] = useState("MOVIE");
 
   // New Root Form state
   const [isAddingRootForm, setIsAddingRootForm] = useState(false);
-  const [rootPath, setRootPath] = useState('');
-  const [rootLabel, setRootLabel] = useState('');
+  const [rootPath, setRootPath] = useState("");
+  const [rootLabel, setRootLabel] = useState("");
 
   // Scan feedback state
   const [scanFeedback, setScanFeedback] = useState<string | null>(null);
@@ -68,11 +68,11 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
         name: newLibName.trim(),
         content_type: newLibType,
       });
-      setNewLibName('');
+      setNewLibName("");
       setIsAddingLibrary(false);
       setActiveLibraryId(created.id);
     } catch (err: any) {
-      alert(err.response?.data?.error?.message || 'خطا در ایجاد کتابخانه');
+      alert(err.response?.data?.error?.message || "Unable to create library.");
     }
   };
 
@@ -82,27 +82,27 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
     try {
       await addRoot(selectedLib.id, {
         mount_path: rootPath.trim(),
-        label: rootLabel.trim() || rootPath.split('/').pop() || 'Storage Root',
+        label: rootLabel.trim() || rootPath.split("/").pop() || "Storage Root",
       });
-      setRootPath('');
-      setRootLabel('');
+      setRootPath("");
+      setRootLabel("");
       setIsAddingRootForm(false);
     } catch (err: any) {
-      alert(err.response?.data?.error?.message || 'خطا در افزودن مسیر ریشه');
+      alert(err.response?.data?.error?.message || "Unable to add folder.");
     }
   };
 
   const handleScan = async (libraryId: number, rootId?: number) => {
     try {
-      setScanFeedback('در حال اسکن و بررسی فایل‌های ویدیویی...');
+      setScanFeedback("Scanning for media files...");
       const res = await triggerScan(libraryId, rootId);
       setScanFeedback(
-        `اسکن کامل شد: ${res.files_discovered} فایل کشف شد، ${res.files_imported} اثر اضافه/بروزرسانی شد.`
+        `Scan complete:${res.files_discovered}files found,${res.files_imported}titles added or updated.`,
       );
       setTimeout(() => setScanFeedback(null), 5000);
     } catch (err: any) {
       setScanFeedback(
-        `خطا در اسکن: ${err.response?.data?.error?.message || err.message}`
+        `Scan failed:${err.response?.data?.error?.message || err.message}`,
       );
       setTimeout(() => setScanFeedback(null), 5000);
     }
@@ -112,7 +112,7 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
     <>
       <div
         className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in"
-        dir="rtl"
+        dir="ltr"
       >
         <div className="bg-shelf-card border border-shelf-border rounded-2xl w-full max-w-4xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
           {/* Header */}
@@ -121,15 +121,19 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
               <LibraryIcon className="w-5 h-5 text-shelf-amber" />
               <div>
                 <h3 className="font-bold text-base text-white">
-                  مدیریت کتابخانه‌ها و پوشه‌های ریشه
+                  {" "}
+                  Libraries & folders{" "}
                 </h3>
                 <p className="text-xs text-slate-400">
-                  تعریف کتابخانه‌های مستقل، مسیرهای هارد دیسک و اسکن فیلم‌ها
+                  {" "}
+                  Organize libraries, connect storage folders, and scan your
+                  collection.{" "}
                 </p>
               </div>
             </div>
             <button
               onClick={onClose}
+              aria-label="Close dialog"
               className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
             >
               <X className="w-5 h-5" />
@@ -150,15 +154,16 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
             <div className="w-full md:w-64 border-b md:border-b-0 md:border-l border-shelf-border p-3 space-y-2 bg-shelf-bg/60 overflow-y-auto">
               <div className="flex items-center justify-between pb-1">
                 <span className="text-xs font-bold text-slate-300">
-                  کتابخانه‌ها ({libraries.length})
+                  {" "}
+                  Libraries ( {libraries.length})
                 </span>
                 <button
                   onClick={() => setIsAddingLibrary(true)}
                   className="p-1 rounded-lg bg-shelf-amber/10 hover:bg-shelf-amber/20 text-shelf-amber text-xs flex items-center gap-1 transition"
-                  title="افزودن کتابخانه جدید"
+                  title="Add library"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>جدید</span>
+                  <span> New </span>
                 </button>
               </div>
 
@@ -168,10 +173,13 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
                   onSubmit={handleCreateLibrary}
                   className="p-3 bg-slate-900 border border-shelf-amber/40 rounded-xl space-y-2.5 animate-in fade-in"
                 >
-                  <div className="text-[11px] font-bold text-white">کتابخانه جدید</div>
+                  <div className="text-[11px] font-bold text-white">
+                    {" "}
+                    New library{" "}
+                  </div>
                   <input
                     type="text"
-                    placeholder="نام کتابخانه (مثلاً فیلم‌های اصلی)"
+                    placeholder="Library name, e.g. Films"
                     value={newLibName}
                     onChange={(e) => setNewLibName(e.target.value)}
                     required
@@ -183,20 +191,20 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
                         type="radio"
                         name="libType"
                         value="MOVIE"
-                        checked={newLibType === 'MOVIE'}
-                        onChange={() => setNewLibType('MOVIE')}
+                        checked={newLibType === "MOVIE"}
+                        onChange={() => setNewLibType("MOVIE")}
                       />
-                      <span>فیلم</span>
+                      <span> Movie </span>
                     </label>
                     <label className="flex items-center gap-1.5 text-slate-300 cursor-pointer">
                       <input
                         type="radio"
                         name="libType"
                         value="SHOW"
-                        checked={newLibType === 'SHOW'}
-                        onChange={() => setNewLibType('SHOW')}
+                        checked={newLibType === "SHOW"}
+                        onChange={() => setNewLibType("SHOW")}
                       />
-                      <span>سریال</span>
+                      <span> TV series </span>
                     </label>
                   </div>
                   <div className="flex gap-1.5 pt-1">
@@ -205,14 +213,15 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
                       disabled={isCreating}
                       className="flex-1 py-1 rounded-lg bg-shelf-amber hover:bg-shelf-amberHover text-black text-xs font-bold"
                     >
-                      {isCreating ? 'در حال ثبت...' : 'ایجاد'}
+                      {isCreating ? "Saving..." : "Create"}
                     </button>
                     <button
                       type="button"
                       onClick={() => setIsAddingLibrary(false)}
                       className="px-2 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs"
                     >
-                      لغو
+                      {" "}
+                      Cancel{" "}
                     </button>
                   </div>
                 </form>
@@ -228,20 +237,22 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
                       onClick={() => setActiveLibraryId(lib.id)}
                       className={`w-full text-right p-2.5 rounded-xl transition flex items-center justify-between border ${
                         isSelected
-                          ? 'bg-shelf-card border-shelf-amber/50 text-white shadow-md'
-                          : 'hover:bg-slate-800/60 border-transparent text-slate-300'
+                          ? "bg-shelf-card border-shelf-amber/50 text-white shadow-md"
+                          : "hover:bg-slate-800/60 border-transparent text-slate-300"
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        {lib.content_type === 'SHOW' ? (
+                        {lib.content_type === "SHOW" ? (
                           <Tv className="w-4 h-4 text-purple-400 shrink-0" />
                         ) : (
                           <Film className="w-4 h-4 text-shelf-amber shrink-0" />
                         )}
-                        <span className="text-xs font-bold truncate">{lib.name}</span>
+                        <span className="text-xs font-bold truncate">
+                          {lib.name}
+                        </span>
                       </div>
                       <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-400">
-                        {lib.movie_count} اثر
+                        {lib.movie_count} titles{" "}
                       </span>
                     </button>
                   );
@@ -258,11 +269,16 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
                       <h4 className="text-lg font-bold text-white flex items-center gap-2">
                         <span>{selectedLib.name}</span>
                         <span className="text-xs font-normal text-slate-400">
-                          ({selectedLib.content_type === 'SHOW' ? 'سریال‌ها' : 'فیلم‌های سینمایی'})
+                          (
+                          {selectedLib.content_type === "SHOW"
+                            ? "TV series"
+                            : "Movies"}
+                          )
                         </span>
                       </h4>
                       <p className="text-xs text-slate-400 mt-0.5">
-                        {selectedLib.roots.length} پوشه ریشه متصل • {selectedLib.movie_count} اثر ثبت‌شده
+                        {selectedLib.roots.length} folders connected ·{" "}
+                        {selectedLib.movie_count} titles cataloged{" "}
                       </p>
                     </div>
 
@@ -277,12 +293,12 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
                         ) : (
                           <RefreshCw className="w-3.5 h-3.5" />
                         )}
-                        <span>اسکن کامل کتابخانه</span>
+                        <span> Scan entire library </span>
                       </button>
 
                       <button
                         onClick={() => deleteLibrary(selectedLib.id)}
-                        title="حذف این کتابخانه"
+                        title="Delete this library"
                         className="p-2 rounded-xl bg-slate-800 hover:bg-red-950/40 text-slate-400 hover:text-red-400 border border-shelf-border transition"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -295,7 +311,7 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     <div className="flex items-center justify-between">
                       <h5 className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                         <FolderOpen className="w-4 h-4 text-shelf-amber" />
-                        <span>پوشه‌های ریشه (Root Folders)</span>
+                        <span> Storage folders </span>
                       </h5>
 
                       <button
@@ -303,7 +319,7 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
                         className="text-xs text-shelf-amber hover:text-shelf-amberHover flex items-center gap-1 font-medium transition"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        <span>افزودن پوشه جدید</span>
+                        <span> Add folder </span>
                       </button>
                     </div>
 
@@ -314,14 +330,15 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
                         className="p-4 bg-slate-900/90 border border-shelf-border rounded-xl space-y-3 animate-in fade-in"
                       >
                         <div className="text-xs font-bold text-white">
-                          افزودن پوشهٔ ریشه جدید
+                          {" "}
+                          New storage folder{" "}
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                           <div className="sm:col-span-2 flex gap-1.5">
                             <input
                               type="text"
-                              placeholder="مسیر پوشه در سرور (مثلاً /home/javadhm/Movies)"
+                              placeholder="Folder path, e.g. /home/user/Movies"
                               value={rootPath}
                               onChange={(e) => setRootPath(e.target.value)}
                               required
@@ -334,14 +351,14 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
                               className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs flex items-center gap-1 border border-shelf-border transition shrink-0"
                             >
                               <FolderOpen className="w-3.5 h-3.5 text-shelf-amber" />
-                              <span>انتخاب پوشه</span>
+                              <span> Browse folders </span>
                             </button>
                           </div>
 
                           <div>
                             <input
                               type="text"
-                              placeholder="نام اختیاری (مثلاً هارد آرشیو)"
+                              placeholder="Label (optional), e.g. Archive drive"
                               value={rootLabel}
                               onChange={(e) => setRootLabel(e.target.value)}
                               className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:border-shelf-amber outline-none"
@@ -355,14 +372,15 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
                             onClick={() => setIsAddingRootForm(false)}
                             className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-medium"
                           >
-                            لغو
+                            {" "}
+                            Cancel{" "}
                           </button>
                           <button
                             type="submit"
                             disabled={isAddingRoot}
                             className="px-4 py-1.5 rounded-lg bg-shelf-amber hover:bg-shelf-amberHover text-black text-xs font-bold"
                           >
-                            {isAddingRoot ? 'در حال افزودن...' : 'تایید و افزودن ریشه'}
+                            {isAddingRoot ? "Adding..." : "Add storage folder"}
                           </button>
                         </div>
                       </form>
@@ -373,20 +391,27 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
                       <div className="p-8 text-center bg-slate-900/40 border border-dashed border-slate-800 rounded-xl space-y-2">
                         <FolderOpen className="w-8 h-8 text-slate-600 mx-auto" />
                         <p className="text-xs text-slate-400 font-bold">
-                          هیچ پوشهٔ ریشه‌ای برای این کتابخانه ثبت نشده است
+                          {" "}
+                          No folders connected yet{" "}
                         </p>
                         <p className="text-[11px] text-slate-500">
-                          با کلیک روی «افزودن پوشه جدید»، پوشهٔ حاوی فیلم‌های خود را به این کتابخانه معرفی کنید.
+                          {" "}
+                          Add a storage folder to scan its media into this
+                          library.{" "}
                         </p>
                       </div>
                     ) : (
                       <div className="space-y-2">
                         {selectedLib.roots.map((root) => {
                           const usedGb = root.used_bytes
-                            ? (root.used_bytes / (1024 * 1024 * 1024)).toFixed(1)
+                            ? (root.used_bytes / (1024 * 1024 * 1024)).toFixed(
+                                1,
+                              )
                             : null;
                           const totalGb = root.total_bytes
-                            ? (root.total_bytes / (1024 * 1024 * 1024)).toFixed(1)
+                            ? (root.total_bytes / (1024 * 1024 * 1024)).toFixed(
+                                1,
+                              )
                             : null;
 
                           return (
@@ -402,11 +427,13 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
                                   <span
                                     className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
                                       root.is_online
-                                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                                        : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                                        ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                                        : "bg-rose-500/10 text-rose-400 border border-rose-500/20"
                                     }`}
                                   >
-                                    {root.is_online ? 'متصل' : 'قطع (آفلاین)'}
+                                    {root.is_online
+                                      ? "Connected"
+                                      : "Disconnected"}
                                   </span>
                                 </div>
                                 <div
@@ -420,15 +447,20 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
 
                               <div className="flex items-center gap-3 shrink-0">
                                 {usedGb && totalGb && (
-                                  <span className="text-[11px] text-slate-400 font-mono" dir="ltr">
+                                  <span
+                                    className="text-[11px] text-slate-400 font-mono"
+                                    dir="ltr"
+                                  >
                                     {usedGb} / {totalGb} GB
                                   </span>
                                 )}
 
                                 <button
-                                  onClick={() => handleScan(selectedLib.id, root.id)}
+                                  onClick={() =>
+                                    handleScan(selectedLib.id, root.id)
+                                  }
                                   disabled={isScanning || !root.is_online}
-                                  title="اسکن این ریشه"
+                                  title="Scan this folder"
                                   className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-shelf-amber transition border border-shelf-border disabled:opacity-40"
                                 >
                                   <RefreshCw className="w-3.5 h-3.5" />
@@ -436,7 +468,7 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
 
                                 <button
                                   onClick={() => removeRoot(root.id)}
-                                  title="حذف ریشه"
+                                  title="Remove folder"
                                   className="p-2 rounded-lg bg-slate-800 hover:bg-red-950/40 text-slate-400 hover:text-red-400 transition border border-shelf-border"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -451,7 +483,8 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
                 </>
               ) : (
                 <div className="p-12 text-center text-slate-400 text-xs">
-                  کتابخانه‌ای انتخاب نشده است.
+                  {" "}
+                  Select a library to manage its folders.{" "}
                 </div>
               )}
             </div>

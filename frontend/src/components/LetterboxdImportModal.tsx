@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef } from "react";
 import {
   Upload,
   X,
@@ -10,9 +10,9 @@ import {
   FolderSync,
   Globe,
   ExternalLink,
-} from 'lucide-react';
-import { useLetterboxdSync } from '../hooks/useLetterboxdSync';
-import { ImportSummary } from '../types/api';
+} from "lucide-react";
+import { useLetterboxdSync } from "../hooks/useLetterboxdSync";
+import { ImportSummary } from "../types/api";
 
 interface LetterboxdImportModalProps {
   isOpen: boolean;
@@ -39,15 +39,20 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [activeTab, setActiveTab] = useState<'LOCAL_FILES' | 'BROWSER'>('LOCAL_FILES');
+  const [activeTab, setActiveTab] = useState<"LOCAL_FILES" | "BROWSER">(
+    "LOCAL_FILES",
+  );
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [localFolderPath, setLocalFolderPath] = useState<string>('for scraping');
-  const [username, setUsername] = useState<string>('javadhm');
+  const [localFolderPath, setLocalFolderPath] =
+    useState<string>("for scraping");
+  const [username, setUsername] = useState<string>("javadhm");
   const [includeWatchlist, setIncludeWatchlist] = useState<boolean>(true);
   const [maxPages, setMaxPages] = useState<number>(20);
 
-  const [conflictPolicy, setConflictPolicy] = useState<'PRESERVE_LOCAL' | 'OVERWRITE_LOCAL'>('PRESERVE_LOCAL');
-  const [scaleMode, setScaleMode] = useState<'RAW' | 'TEN_POINT'>('TEN_POINT');
+  const [conflictPolicy, setConflictPolicy] = useState<
+    "PRESERVE_LOCAL" | "OVERWRITE_LOCAL"
+  >("PRESERVE_LOCAL");
+  const [scaleMode, setScaleMode] = useState<"RAW" | "TEN_POINT">("TEN_POINT");
   const [result, setResult] = useState<ImportSummary | null>(null);
 
   if (!isOpen) return null;
@@ -69,20 +74,20 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
       });
       setResult(summary);
     } catch (err) {
-      console.error('Letterboxd file import failed:', err);
+      console.error("Letterboxd file import failed:", err);
     }
   };
 
   const handleSyncLocalFolder = async () => {
     try {
       const summary = await syncLocalHtml({
-        folderPath: localFolderPath || 'for scraping',
+        folderPath: localFolderPath || "for scraping",
         conflictPolicy,
         scaleMode,
       });
       setResult(summary);
     } catch (err) {
-      console.error('Letterboxd local HTML sync failed:', err);
+      console.error("Letterboxd local HTML sync failed:", err);
     }
   };
 
@@ -98,19 +103,20 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
       });
       setResult(summary);
     } catch (err) {
-      console.error('Letterboxd browser sync failed:', err);
+      console.error("Letterboxd browser sync failed:", err);
     }
   };
 
   const handleOpenBrowser = async () => {
     try {
-      await openBrowser('https://letterboxd.com');
+      await openBrowser("https://letterboxd.com");
     } catch (err) {
-      console.error('Failed to open Letterboxd browser:', err);
+      console.error("Failed to open Letterboxd browser:", err);
     }
   };
 
-  const isBusy = isImporting || isSyncingLocal || isSyncingBrowser || isOpeningBrowser;
+  const isBusy =
+    isImporting || isSyncingLocal || isSyncingBrowser || isOpeningBrowser;
   const currentError = importError || localSyncError || browserSyncError;
 
   return (
@@ -126,14 +132,20 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
               <RefreshCw className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-white">مرکز همگام‌سازی Letterboxd</h2>
+              <h2 className="text-sm font-bold text-white">
+                {" "}
+                Import from Letterboxd{" "}
+              </h2>
               <p className="text-[11px] text-slate-400">
-                دریافت فیلم‌های دیده‌شده، نمرات و واچ‌لیست از فایل‌های HTML، آرشیو یا مرورگر
+                {" "}
+                Bring your watched films, ratings, and watchlist into
+                CinemaShelf.{" "}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
+            aria-label="Close dialog"
             className="w-8 h-8 rounded-lg hover:bg-slate-800 flex items-center justify-center text-slate-400 hover:text-white transition"
           >
             <X className="w-4 h-4" />
@@ -144,26 +156,26 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
         {!result && (
           <div className="flex border-b border-shelf-border bg-shelf-bg/60 text-xs">
             <button
-              onClick={() => setActiveTab('LOCAL_FILES')}
+              onClick={() => setActiveTab("LOCAL_FILES")}
               className={`flex-1 py-3 px-4 font-medium flex items-center justify-center gap-2 border-b-2 transition ${
-                activeTab === 'LOCAL_FILES'
-                  ? 'border-shelf-amber text-shelf-amber bg-shelf-card'
-                  : 'border-transparent text-slate-400 hover:text-slate-200'
+                activeTab === "LOCAL_FILES"
+                  ? "border-shelf-amber text-shelf-amber bg-shelf-card"
+                  : "border-transparent text-slate-400 hover:text-slate-200"
               }`}
             >
               <FolderSync className="w-4 h-4" />
-              <span>فایل‌های ذخیره‌شده (HTML / ZIP)</span>
+              <span> Import files </span>
             </button>
             <button
-              onClick={() => setActiveTab('BROWSER')}
+              onClick={() => setActiveTab("BROWSER")}
               className={`flex-1 py-3 px-4 font-medium flex items-center justify-center gap-2 border-b-2 transition ${
-                activeTab === 'BROWSER'
-                  ? 'border-shelf-amber text-shelf-amber bg-shelf-card'
-                  : 'border-transparent text-slate-400 hover:text-slate-200'
+                activeTab === "BROWSER"
+                  ? "border-shelf-amber text-shelf-amber bg-shelf-card"
+                  : "border-transparent text-slate-400 hover:text-slate-200"
               }`}
             >
               <Globe className="w-4 h-4" />
-              <span>همگام‌سازی مستقیم با مرورگر</span>
+              <span> Browser sync </span>
             </button>
           </div>
         )}
@@ -172,21 +184,24 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
         <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
           {!result ? (
             <>
-              {activeTab === 'LOCAL_FILES' ? (
+              {activeTab === "LOCAL_FILES" ? (
                 <div className="space-y-4">
                   {/* Local Folder Sync Box */}
                   <div className="p-4 rounded-xl bg-shelf-bg/80 border border-shelf-border space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 text-white text-xs font-bold">
                         <FolderSync className="w-4 h-4 text-shelf-amber" />
-                        <span>پوشهٔ فایل‌های HTML ذخیره‌شده</span>
+                        <span> Saved HTML folder </span>
                       </div>
                       <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                        سریع و آفلاین
+                        {" "}
+                        Offline import{" "}
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-400 leading-relaxed">
-                      برنامه فایل‌های HTML ذخیره‌شدهٔ Letterboxd (صفحات films، watchlist و امتیازها) را می‌خواند و تطبیق می‌دهد.
+                      {" "}
+                      Read and match watched films, ratings, and watchlist
+                      entries from saved Letterboxd pages.{" "}
                     </p>
                     <div className="flex gap-2">
                       <input
@@ -208,14 +223,17 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
                         ) : (
                           <RefreshCw className="w-3.5 h-3.5" />
                         )}
-                        <span>شروع همگام‌سازی پوشه</span>
+                        <span> Import folder </span>
                       </button>
                     </div>
                   </div>
 
                   <div className="relative flex py-1 items-center">
                     <div className="flex-grow border-t border-shelf-border"></div>
-                    <span className="flex-shrink mx-3 text-slate-500 text-[11px]">یا انتخاب دستی فایل ZIP / CSV</span>
+                    <span className="flex-shrink mx-3 text-slate-500 text-[11px]">
+                      {" "}
+                      or choose a ZIP / CSV file{" "}
+                    </span>
                     <div className="flex-grow border-t border-shelf-border"></div>
                   </div>
 
@@ -224,8 +242,8 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
                     onClick={() => fileInputRef.current?.click()}
                     className={`border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition flex flex-col items-center justify-center gap-2 ${
                       selectedFile
-                        ? 'border-emerald-500/50 bg-emerald-500/5'
-                        : 'border-shelf-border hover:border-slate-500 bg-shelf-bg/60'
+                        ? "border-emerald-500/50 bg-emerald-500/5"
+                        : "border-shelf-border hover:border-slate-500 bg-shelf-bg/60"
                     }`}
                   >
                     <input
@@ -237,17 +255,23 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
                     />
 
                     <div className="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-shelf-amber">
-                      {selectedFile ? <FileText className="w-5 h-5 text-emerald-400" /> : <Upload className="w-5 h-5" />}
+                      {selectedFile ? (
+                        <FileText className="w-5 h-5 text-emerald-400" />
+                      ) : (
+                        <Upload className="w-5 h-5" />
+                      )}
                     </div>
 
                     <div>
                       <p className="text-xs font-bold text-white">
-                        {selectedFile ? selectedFile.name : 'انتخاب فایل ZIP یا CSV صادرشده از Letterboxd'}
+                        {selectedFile
+                          ? selectedFile.name
+                          : "Choose your Letterboxd ZIP or CSV export"}
                       </p>
                       <p className="text-[11px] text-slate-400 mt-0.5">
                         {selectedFile
                           ? `${(selectedFile.size / 1024).toFixed(1)} KB`
-                          : 'فرمت‌های قابل قبول: archive.zip یا watchlist.csv, ratings.csv, diary.csv'}
+                          : "Supports ZIP exports and watchlist.csv, ratings.csv, or diary.csv"}
                       </p>
                     </div>
                   </div>
@@ -260,8 +284,12 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
                         disabled={isBusy}
                         className="px-4 py-2 rounded-lg bg-shelf-amber hover:bg-shelf-amberHover text-black text-xs font-bold flex items-center gap-2 transition"
                       >
-                        {isImporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                        <span>شروع ایمپورت فایل انتخاب‌شده</span>
+                        {isImporting ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Upload className="w-4 h-4" />
+                        )}
+                        <span> Import selected file </span>
                       </button>
                     </div>
                   )}
@@ -274,7 +302,7 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-white flex items-center gap-2">
                         <Globe className="w-4 h-4 text-shelf-amber" />
-                        <span>مرورگر اختصاصی Letterboxd (پروفایل دائمی)</span>
+                        <span> Letterboxd browser </span>
                       </span>
                       <button
                         type="button"
@@ -287,11 +315,13 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
                         ) : (
                           <ExternalLink className="w-3.5 h-3.5" />
                         )}
-                        <span>باز کردن مرورگر برای لاگین</span>
+                        <span> Open browser to sign in </span>
                       </button>
                     </div>
                     <p className="text-[11px] text-slate-400 leading-relaxed">
-                      همانند زرفیلم، مرورگر با پروفایل دائمی باز می‌شود. اگر قبلاً در مرورگر لاگین کرده‌اید نیازی به ورود مجدد نیست.
+                      {" "}
+                      Your browser profile is saved locally. Sign in if needed
+                      before starting a sync.{" "}
                     </p>
                   </div>
 
@@ -299,13 +329,14 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
                   <div className="space-y-3 bg-shelf-bg/60 p-4 rounded-xl border border-shelf-border text-xs">
                     <div>
                       <label className="text-slate-300 font-medium block mb-1">
-                        نام کاربری در Letterboxd:
+                        {" "}
+                        Letterboxd username{" "}
                       </label>
                       <input
                         type="text"
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
-                        placeholder="نام کاربری Letterboxd (مثلاً javadhm)"
+                        placeholder="Your Letterboxd username"
                         dir="ltr"
                         className="w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-shelf-amber text-xs"
                       />
@@ -314,7 +345,8 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
                     <div className="grid grid-cols-2 gap-3 pt-1">
                       <div>
                         <label className="text-slate-300 font-medium block mb-1">
-                          حداکثر تعداد صفحات:
+                          {" "}
+                          Page limit per list{" "}
                         </label>
                         <input
                           type="number"
@@ -325,7 +357,8 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
                           className="w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-shelf-amber text-xs"
                         />
                         <span className="text-[10px] text-slate-500 mt-0.5 block">
-                          هر صفحه شامل ۷۲ فیلم است.
+                          {" "}
+                          Each page contains up to 72 films.{" "}
                         </span>
                       </div>
 
@@ -334,10 +367,12 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
                           <input
                             type="checkbox"
                             checked={includeWatchlist}
-                            onChange={(e) => setIncludeWatchlist(e.target.checked)}
+                            onChange={(e) =>
+                              setIncludeWatchlist(e.target.checked)
+                            }
                             className="rounded bg-slate-800 border-shelf-border text-shelf-amber focus:ring-0"
                           />
-                          <span>شامل واچ‌لیست (Watchlist)</span>
+                          <span> Include watchlist </span>
                         </label>
                       </div>
                     </div>
@@ -352,12 +387,12 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
                         {isSyncingBrowser ? (
                           <>
                             <Loader2 className="w-4 h-4 animate-spin" />
-                            <span>در حال پیمایش صفحات و استخراج فیلم‌ها...</span>
+                            <span> Reading pages and extracting films... </span>
                           </>
                         ) : (
                           <>
                             <Globe className="w-4 h-4" />
-                            <span>شروع اسکرپ خودکار با مرورگر</span>
+                            <span> Start browser sync </span>
                           </>
                         )}
                       </button>
@@ -367,9 +402,15 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
                       <div className="p-3 rounded-lg bg-shelf-amber/10 border border-shelf-amber/30 text-shelf-amber text-xs flex items-start gap-2">
                         <Loader2 className="w-4 h-4 animate-spin shrink-0 mt-0.5" />
                         <div className="space-y-1">
-                          <p className="font-bold">مرورگر در حال استخراج صفحات است...</p>
+                          <p className="font-bold">
+                            {" "}
+                            Browser sync in progress...{" "}
+                          </p>
                           <p className="text-[11px] text-slate-300">
-                            پیمایش چند صفحه‌ای فیلم‌ها و واچ‌لیست به صورت دسته‌ای انجام می‌شود و ممکن است ۱ تا ۲ دقیقه زمان ببرد. لطفاً پنجره را نبندید.
+                            {" "}
+                            Reading pages and matching films may take several
+                            minutes. Keep this window open while the sync
+                            runs.{" "}
                           </p>
                         </div>
                       </div>
@@ -381,26 +422,38 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
               {/* Conflict & Rating Scale Options */}
               <div className="grid grid-cols-2 gap-3 text-xs pt-1 border-t border-shelf-border">
                 <div className="space-y-1">
-                  <label className="text-slate-300 font-medium">سیاست تداخل (Conflict):</label>
+                  <label className="text-slate-300 font-medium">
+                    {" "}
+                    Existing data{" "}
+                  </label>
                   <select
                     value={conflictPolicy}
                     onChange={(e: any) => setConflictPolicy(e.target.value)}
                     className="w-full bg-shelf-bg border border-shelf-border rounded-lg p-2 text-slate-200 focus:outline-none focus:border-shelf-amber text-xs"
                   >
-                    <option value="PRESERVE_LOCAL">حفظ تغییرات محلی (توصیه شده)</option>
-                    <option value="OVERWRITE_LOCAL">بازنویسی با اطلاعات فایل</option>
+                    <option value="PRESERVE_LOCAL"> Keep local changes </option>
+                    <option value="OVERWRITE_LOCAL">
+                      {" "}
+                      Replace with imported values{" "}
+                    </option>
                   </select>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-slate-300 font-medium">مقیاس امتیازها:</label>
+                  <label className="text-slate-300 font-medium">
+                    {" "}
+                    Rating scale{" "}
+                  </label>
                   <select
                     value={scaleMode}
                     onChange={(e: any) => setScaleMode(e.target.value)}
                     className="w-full bg-shelf-bg border border-shelf-border rounded-lg p-2 text-slate-200 focus:outline-none focus:border-shelf-amber text-xs"
                   >
-                    <option value="TEN_POINT">تبدیل به مقیاس ۱۰ امتیازی (توصیه شده)</option>
-                    <option value="RAW">عادی (۱ تا ۵ ستاره)</option>
+                    <option value="TEN_POINT">
+                      {" "}
+                      Convert to 10-point ratings{" "}
+                    </option>
+                    <option value="RAW"> Keep 5-star ratings </option>
                   </select>
                 </div>
               </div>
@@ -412,7 +465,7 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
                   <span>
                     {(currentError as any)?.response?.data?.error?.message ||
                       (currentError as any)?.message ||
-                      'خطا در برقراری ارتباط یا پردازش داده‌ها'}
+                      "Unable to connect or process the import."}
                   </span>
                 </div>
               )}
@@ -423,21 +476,37 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
               <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-3">
                 <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm">
                   <CheckCircle className="w-5 h-5" />
-                  <span>همگام‌سازی با موفقیت انجام شد!</span>
+                  <span> Import finished </span>
                 </div>
                 <p className="text-xs text-slate-300">{result.message}</p>
                 <div className="grid grid-cols-2 gap-2 pt-2 text-xs text-slate-300">
                   <div className="bg-shelf-bg/60 p-2.5 rounded-lg">
-                    مجموع آیتم‌ها: <strong className="text-white font-mono">{result.total_items ?? 0}</strong>
+                    {" "}
+                    Items processed:{" "}
+                    <strong className="text-white font-mono">
+                      {result.total_items ?? 0}
+                    </strong>
                   </div>
                   <div className="bg-shelf-bg/60 p-2.5 rounded-lg">
-                    فیلم‌های دیده‌شده: <strong className="text-white font-mono">{result.watched_count ?? 0}</strong>
+                    {" "}
+                    Watched films:{" "}
+                    <strong className="text-white font-mono">
+                      {result.watched_count ?? 0}
+                    </strong>
                   </div>
                   <div className="bg-shelf-bg/60 p-2.5 rounded-lg">
-                    امتیازات وارد شده: <strong className="text-white font-mono">{result.ratings_count ?? 0}</strong>
+                    {" "}
+                    Ratings found:{" "}
+                    <strong className="text-white font-mono">
+                      {result.ratings_count ?? 0}
+                    </strong>
                   </div>
                   <div className="bg-shelf-bg/60 p-2.5 rounded-lg">
-                    واچ‌لیست: <strong className="text-white font-mono">{result.watchlist_count ?? 0}</strong>
+                    {" "}
+                    Watchlist:{" "}
+                    <strong className="text-white font-mono">
+                      {result.watchlist_count ?? 0}
+                    </strong>
                   </div>
                 </div>
               </div>
@@ -450,9 +519,10 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close dialog"
             className="px-5 py-2 rounded-lg bg-slate-800 text-slate-200 hover:text-white text-xs font-medium transition"
           >
-            {result ? 'بستن' : 'انصراف'}
+            {result ? "Close" : "Cancel"}
           </button>
         </div>
       </div>

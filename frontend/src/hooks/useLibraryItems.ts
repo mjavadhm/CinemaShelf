@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
-import { getLibraryItems } from '../api/endpoints';
-import { LibraryItem } from '../types/api';
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { getLibraryItems } from "../api/endpoints";
+import { LibraryItem } from "../types/api";
 
 export interface LibraryFilters {
   status?: string;
@@ -9,10 +9,10 @@ export interface LibraryFilters {
   genre?: string;
   resolution?: string;
   onlineOnly?: boolean;
-  watchStatus?: 'ALL' | 'WATCHED' | 'UNWATCHED';
-  inWatchlist?: 'ALL' | 'IN_WATCHLIST' | 'NOT_IN_WATCHLIST';
+  watchStatus?: "ALL" | "WATCHED" | "UNWATCHED";
+  inWatchlist?: "ALL" | "IN_WATCHLIST" | "NOT_IN_WATCHLIST";
   sortBy?: string;
-  sortOrder?: 'asc' | 'desc';
+  sortOrder?: "asc" | "desc";
   page?: number;
   pageSize?: number;
 }
@@ -21,21 +21,24 @@ export function useLibraryItems(filters: LibraryFilters = {}) {
   const page = filters.page || 1;
   const pageSize = filters.pageSize || 48;
   const searchTrimmed = filters.search?.trim() || undefined;
-  const genreParam = filters.genre && filters.genre !== 'ALL' ? filters.genre : undefined;
+  const genreParam =
+    filters.genre && filters.genre !== "ALL" ? filters.genre : undefined;
   const watchStatusParam =
-    filters.watchStatus && filters.watchStatus !== 'ALL' ? filters.watchStatus : undefined;
-  const inWatchlistParam =
-    filters.inWatchlist === 'IN_WATCHLIST'
-      ? true
-      : filters.inWatchlist === 'NOT_IN_WATCHLIST'
-      ? false
+    filters.watchStatus && filters.watchStatus !== "ALL"
+      ? filters.watchStatus
       : undefined;
-  const sortByParam = filters.sortBy || 'added_at';
-  const sortOrderParam = filters.sortOrder || 'desc';
+  const inWatchlistParam =
+    filters.inWatchlist === "IN_WATCHLIST"
+      ? true
+      : filters.inWatchlist === "NOT_IN_WATCHLIST"
+        ? false
+        : undefined;
+  const sortByParam = filters.sortBy || "user_rating";
+  const sortOrderParam = filters.sortOrder || "desc";
 
   const query = useQuery({
     queryKey: [
-      'library-items',
+      "library-items",
       filters.status,
       filters.libraryId,
       searchTrimmed,
@@ -47,6 +50,7 @@ export function useLibraryItems(filters: LibraryFilters = {}) {
       page,
       pageSize,
     ],
+    placeholderData: keepPreviousData,
     queryFn: () =>
       getLibraryItems({
         status: filters.status,
@@ -68,24 +72,28 @@ export function useLibraryItems(filters: LibraryFilters = {}) {
 
   // Extract all distinct genres across the fetched items
   const allGenres = Array.from(
-    new Set(
-      items.flatMap((item) =>
-        (item.work.genres || []).map((g) => g.persian_name || g.name)
-      )
-    )
-  ).filter(Boolean);
+    new Set([
+      ...items.flatMap((item) =>
+        (item.work.genres || []).map((genre) => genre.name),
+      ),
+      ...(genreParam ? [genreParam] : []),
+    ]),
+  )
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b));
 
   // Compute filtered items
   const filteredItems = items.filter((item) => {
     const files = item.media_files || [];
 
     // Resolution filter
-    if (filters.resolution && filters.resolution !== 'ALL') {
+    if (filters.resolution && filters.resolution !== "ALL") {
       const targetRes = filters.resolution.toLowerCase();
       const hasRes = files.some(
         (f) =>
           f.resolution?.toLowerCase().includes(targetRes) ||
-          (targetRes === '4k' && (f.resolution?.includes('2160') || f.source_type?.includes('4K')))
+          (targetRes === "4k" &&
+            (f.resolution?.includes("2160") || f.source_type?.includes("4K"))),
       );
       if (!hasRes) return false;
     }
