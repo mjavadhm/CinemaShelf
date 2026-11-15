@@ -1,3 +1,4 @@
+import { SelectField } from "../components/ui/SelectField";
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -295,101 +296,76 @@ export const LibraryPage: React.FC<{ searchQuery: string }> = ({
             Reset
           </button>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 min-[480px]:grid-cols-2 xl:grid-cols-4 gap-4">
           <label className="filter-field" htmlFor="library-filter">
             <span>Library</span>
-            <select
+            <SelectField
               id="library-filter"
-              value={selectedLibraryId ?? "ALL"}
-              onChange={(e) =>
-                setSelectedLibraryId(
-                  e.target.value === "ALL" ? null : Number(e.target.value),
-                )
+              value={
+                selectedLibraryId === null ? "ALL" : String(selectedLibraryId)
               }
-              data-active={selectedLibraryId !== null}
-            >
-              <option value="ALL">All libraries</option>
-              {libraries.map((lib) => (
-                <option key={lib.id} value={lib.id}>
-                  {lib.name}
-                </option>
-              ))}
-            </select>
+              onValueChange={(value) =>
+                setSelectedLibraryId(value === "ALL" ? null : Number(value))
+              }
+              active={selectedLibraryId !== null}
+              options={[
+                { value: "ALL", label: "All libraries" },
+                ...libraries.map((lib) => ({
+                  value: String(lib.id),
+                  label: lib.name,
+                })),
+              ]}
+            />
           </label>
           <label className="filter-field" htmlFor="genre-filter">
             <span>Genre</span>
-            <select
+            <SelectField
               id="genre-filter"
               value={selectedGenre}
-              onChange={(e) => setSelectedGenre(e.target.value)}
-              data-active={selectedGenre !== "ALL"}
-            >
-              <option value="ALL">All genres</option>
-              {allGenres.map((genre) => (
-                <option key={genre} value={genre}>
-                  {genre}
-                </option>
-              ))}
-            </select>
+              onValueChange={setSelectedGenre}
+              active={selectedGenre !== "ALL"}
+              options={[
+                { value: "ALL", label: "All genres" },
+                ...allGenres.map((genre) => ({ value: genre, label: genre })),
+              ]}
+            />
           </label>
           <label className="filter-field" htmlFor="resolution-filter">
             <span>
               Resolution{" "}
               <span className="text-slate-600 font-normal">/ page</span>
             </span>
-            <select
+            <SelectField
               id="resolution-filter"
               value={resolutionFilter}
-              onChange={(e) => setResolutionFilter(e.target.value)}
-              data-active={resolutionFilter !== "ALL"}
-            >
-              <option value="ALL">Any resolution</option>
-              <option value="4K">4K UHD</option>
-              <option value="1080p">1080p Full HD</option>
-              <option value="720p">720p HD</option>
-            </select>
+              onValueChange={setResolutionFilter}
+              active={resolutionFilter !== "ALL"}
+              options={[
+                { value: "ALL", label: "Any resolution" },
+                { value: "4K", label: "4K UHD" },
+                { value: "1080p", label: "1080p Full HD" },
+                { value: "720p", label: "720p HD" },
+              ]}
+            />
           </label>
           <label className="filter-field" htmlFor="watchlist-filter">
             <span>Watchlist</span>
-            <select
+            <SelectField
               id="watchlist-filter"
               value={watchlistStatus}
-              onChange={(e) =>
-                setWatchlistStatus(e.target.value as typeof watchlistStatus)
+              onValueChange={(value) =>
+                setWatchlistStatus(value as typeof watchlistStatus)
               }
-              data-active={watchlistStatus !== "ALL"}
-            >
-              <option value="ALL">Any watchlist status</option>
-              <option value="IN_WATCHLIST">In my watchlist</option>
-              <option value="NOT_IN_WATCHLIST">Not in watchlist</option>
-            </select>
+              active={watchlistStatus !== "ALL"}
+              options={[
+                { value: "ALL", label: "Any watchlist status" },
+                { value: "IN_WATCHLIST", label: "In my watchlist" },
+                { value: "NOT_IN_WATCHLIST", label: "Not in watchlist" },
+              ]}
+            />
           </label>
-          <div className="filter-field col-span-2 md:col-span-1">
-            <span id="availability-label">
-              Availability{" "}
-              <span className="text-slate-600 font-normal">/ page</span>
-            </span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={onlineOnly}
-              aria-labelledby="availability-label availability-description"
-              onClick={() => setOnlineOnly(!onlineOnly)}
-              className={`availability-control ${onlineOnly ? "availability-control-active" : ""}`}
-            >
-              <HardDrive className="w-4 h-4 shrink-0" />
-              <span id="availability-description" className="flex-1 text-left">
-                Connected only
-              </span>
-              <span
-                className={`switch-track ${onlineOnly ? "switch-track-on" : ""}`}
-              >
-                <span />
-              </span>
-            </button>
-          </div>
         </div>
-        <div className="mt-5 pt-4 border-t border-white/[0.06] flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div className="mt-5 pt-4 border-t border-white/[0.06] flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-3 flex-wrap">
             <span className="text-[11px] text-slate-500">Watch status</span>
             <div
@@ -414,7 +390,25 @@ export const LibraryPage: React.FC<{ searchQuery: string }> = ({
               ))}
             </div>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={onlineOnly}
+            aria-label="Connected drives only on this page"
+            onClick={() => setOnlineOnly(!onlineOnly)}
+            className={`availability-control availability-inline ${onlineOnly ? "availability-control-active" : ""}`}
+          >
+            <HardDrive className="w-4 h-4 shrink-0" />
+            <span id="availability-description" className="flex-1 text-left">
+              Connected only
+            </span>
+            <span
+              className={`switch-track ${onlineOnly ? "switch-track-on" : ""}`}
+            >
+              <span />
+            </span>
+          </button>
+          <div className="flex items-center gap-2 flex-wrap ml-auto">
             <label
               htmlFor="sort-by"
               className="text-[11px] text-slate-500 mr-1"
@@ -422,21 +416,23 @@ export const LibraryPage: React.FC<{ searchQuery: string }> = ({
               Sort by
             </label>
             <div className="relative">
-              <Star className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-shelf-amber pointer-events-none" />
-              <select
+              <SelectField
                 id="sort-by"
-                className="sort-select"
                 value={sortBy}
-                onChange={(e) => handleSortChange(e.target.value)}
-              >
-                <option value="user_rating">My rating</option>
-                <option value="added_at">Date added</option>
-                <option value="imdb_rating">IMDb rating</option>
-                <option value="tmdb_rating">TMDB rating</option>
-                <option value="release_year">Release year</option>
-                <option value="runtime">Runtime</option>
-                <option value="title">Title</option>
-              </select>
+                onValueChange={handleSortChange}
+                active
+                compact
+                icon={<Star size={14} />}
+                options={[
+                  { value: "user_rating", label: "My rating" },
+                  { value: "added_at", label: "Date added" },
+                  { value: "imdb_rating", label: "IMDb rating" },
+                  { value: "tmdb_rating", label: "TMDB rating" },
+                  { value: "release_year", label: "Release year" },
+                  { value: "runtime", label: "Runtime" },
+                  { value: "title", label: "Title" },
+                ]}
+              />
             </div>
             <button
               type="button"
@@ -490,18 +486,23 @@ export const LibraryPage: React.FC<{ searchQuery: string }> = ({
             </>
           )}
         </span>
-        <label className="flex items-center gap-2 shrink-0" htmlFor="page-size">
+        <label
+          className="flex items-center gap-2 shrink-0 whitespace-nowrap"
+          htmlFor="page-size"
+        >
           Per page
-          <select
+          <SelectField
             id="page-size"
-            value={pageSize}
-            onChange={(e) => setPageSize(Number(e.target.value))}
-            className="bg-transparent text-slate-300 border border-white/10 rounded-lg px-2 py-1.5"
-          >
-            <option value={24}>24</option>
-            <option value={48}>48</option>
-            <option value={96}>96</option>
-          </select>
+            className="ui-page-size"
+            label="Films per page"
+            value={String(pageSize)}
+            onValueChange={(value) => setPageSize(Number(value))}
+            compact
+            options={[24, 48, 96].map((size) => ({
+              value: String(size),
+              label: String(size),
+            }))}
+          />
         </label>
       </div>
 

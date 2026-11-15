@@ -1,3 +1,5 @@
+import * as Dialog from "@radix-ui/react-dialog";
+import { SelectField } from "./ui/SelectField";
 import React, { useState, useRef } from "react";
 import {
   Upload,
@@ -38,6 +40,7 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
   } = useLetterboxdSync();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
 
   const [activeTab, setActiveTab] = useState<"LOCAL_FILES" | "BROWSER">(
     "LOCAL_FILES",
@@ -54,6 +57,25 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
   >("PRESERVE_LOCAL");
   const [scaleMode, setScaleMode] = useState<"RAW" | "TEN_POINT">("TEN_POINT");
   const [result, setResult] = useState<ImportSummary | null>(null);
+
+  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const next =
+      event.key === "Home"
+        ? "LOCAL_FILES"
+        : event.key === "End"
+          ? "BROWSER"
+          : activeTab === "LOCAL_FILES"
+            ? "BROWSER"
+            : "LOCAL_FILES";
+    setActiveTab(next);
+    event.currentTarget
+      .querySelector<HTMLButtonElement>(
+        next === "LOCAL_FILES" ? "#file-tab" : "#browser-tab",
+      )
+      ?.focus();
+  };
 
   if (!isOpen) return null;
 
@@ -120,412 +142,364 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
   const currentError = importError || localSyncError || browserSyncError;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150">
-      <div
-        className="bg-shelf-card border border-shelf-border rounded-2xl w-full max-w-xl flex flex-col shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="p-4 border-b border-shelf-border flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/15 flex items-center justify-center text-emerald-400">
-              <RefreshCw className="w-4 h-4" />
+    <Dialog.Root
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="dialog-overlay" />
+        <Dialog.Content
+          className="import-dialog"
+          onOpenAutoFocus={() => {
+            returnFocusRef.current = document.activeElement as HTMLElement;
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            returnFocusRef.current?.focus();
+          }}
+        >
+          <header className="dialog-header">
+            <div className="dialog-heading-icon">
+              <RefreshCw size={20} />
             </div>
-            <div>
-              <h2 className="text-sm font-bold text-white">
-                {" "}
-                Import from Letterboxd{" "}
-              </h2>
-              <p className="text-[11px] text-slate-400">
-                {" "}
-                Bring your watched films, ratings, and watchlist into
-                CinemaShelf.{" "}
-              </p>
+            <div className="min-w-0 flex-1">
+              <Dialog.Title className="dialog-title">
+                Import from Letterboxd
+              </Dialog.Title>
+              <Dialog.Description className="dialog-description">
+                Bring your films, ratings, and watchlist together.
+              </Dialog.Description>
             </div>
-          </div>
-          <button
-            onClick={onClose}
-            aria-label="Close dialog"
-            className="w-8 h-8 rounded-lg hover:bg-slate-800 flex items-center justify-center text-slate-400 hover:text-white transition"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+            <Dialog.Close className="dialog-close" aria-label="Close dialog">
+              <X size={18} />
+            </Dialog.Close>
+          </header>
 
-        {/* Tab Navigation */}
-        {!result && (
-          <div className="flex border-b border-shelf-border bg-shelf-bg/60 text-xs">
-            <button
-              onClick={() => setActiveTab("LOCAL_FILES")}
-              className={`flex-1 py-3 px-4 font-medium flex items-center justify-center gap-2 border-b-2 transition ${
-                activeTab === "LOCAL_FILES"
-                  ? "border-shelf-amber text-shelf-amber bg-shelf-card"
-                  : "border-transparent text-slate-400 hover:text-slate-200"
-              }`}
+          {!result && (
+            <div
+              className="import-tab-row"
+              onKeyDown={handleTabKeyDown}
+              role="tablist"
+              aria-label="Import method"
             >
-              <FolderSync className="w-4 h-4" />
-              <span> Import files </span>
-            </button>
-            <button
-              onClick={() => setActiveTab("BROWSER")}
-              className={`flex-1 py-3 px-4 font-medium flex items-center justify-center gap-2 border-b-2 transition ${
-                activeTab === "BROWSER"
-                  ? "border-shelf-amber text-shelf-amber bg-shelf-card"
-                  : "border-transparent text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              <Globe className="w-4 h-4" />
-              <span> Browser sync </span>
-            </button>
-          </div>
-        )}
+              <button
+                type="button"
+                role="tab"
+                id="file-tab"
+                aria-controls="file-panel"
+                tabIndex={activeTab === "LOCAL_FILES" ? 0 : -1}
+                aria-selected={activeTab === "LOCAL_FILES"}
+                onClick={() => setActiveTab("LOCAL_FILES")}
+              >
+                <FolderSync size={16} />
+                Import files
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="browser-tab"
+                aria-controls="browser-panel"
+                tabIndex={activeTab === "BROWSER" ? 0 : -1}
+                aria-selected={activeTab === "BROWSER"}
+                onClick={() => setActiveTab("BROWSER")}
+              >
+                <Globe size={16} />
+                Browser sync
+              </button>
+            </div>
+          )}
 
-        {/* Modal Body */}
-        <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
-          {!result ? (
-            <>
-              {activeTab === "LOCAL_FILES" ? (
-                <div className="space-y-4">
-                  {/* Local Folder Sync Box */}
-                  <div className="p-4 rounded-xl bg-shelf-bg/80 border border-shelf-border space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-white text-xs font-bold">
-                        <FolderSync className="w-4 h-4 text-shelf-amber" />
-                        <span> Saved HTML folder </span>
-                      </div>
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                        {" "}
-                        Offline import{" "}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-400 leading-relaxed">
-                      {" "}
-                      Read and match watched films, ratings, and watchlist
-                      entries from saved Letterboxd pages.{" "}
-                    </p>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={localFolderPath}
-                        onChange={(e) => setLocalFolderPath(e.target.value)}
-                        placeholder="for scraping"
-                        dir="ltr"
-                        className="flex-1 bg-shelf-card border border-shelf-border rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-shelf-amber"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleSyncLocalFolder}
-                        disabled={isBusy}
-                        className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition disabled:opacity-50"
-                      >
-                        {isSyncingLocal ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <RefreshCw className="w-3.5 h-3.5" />
-                        )}
-                        <span> Import folder </span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="relative flex py-1 items-center">
-                    <div className="flex-grow border-t border-shelf-border"></div>
-                    <span className="flex-shrink mx-3 text-slate-500 text-[11px]">
-                      {" "}
-                      or choose a ZIP / CSV file{" "}
-                    </span>
-                    <div className="flex-grow border-t border-shelf-border"></div>
-                  </div>
-
-                  {/* File Upload Box */}
+          <div className="dialog-body">
+            {!result ? (
+              <>
+                {activeTab === "BROWSER" ? (
                   <div
-                    onClick={() => fileInputRef.current?.click()}
-                    className={`border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition flex flex-col items-center justify-center gap-2 ${
-                      selectedFile
-                        ? "border-emerald-500/50 bg-emerald-500/5"
-                        : "border-shelf-border hover:border-slate-500 bg-shelf-bg/60"
-                    }`}
+                    role="tabpanel"
+                    id="browser-panel"
+                    aria-labelledby="browser-tab"
+                    className="import-panel"
                   >
-                    <input
-                      type="file"
-                      ref={fileInputRef}
-                      onChange={handleFileChange}
-                      accept=".zip,.csv"
-                      className="hidden"
-                    />
-
-                    <div className="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-shelf-amber">
-                      {selectedFile ? (
-                        <FileText className="w-5 h-5 text-emerald-400" />
-                      ) : (
-                        <Upload className="w-5 h-5" />
-                      )}
-                    </div>
-
-                    <div>
-                      <p className="text-xs font-bold text-white">
-                        {selectedFile
-                          ? selectedFile.name
-                          : "Choose your Letterboxd ZIP or CSV export"}
+                    <section className="import-browser-card">
+                      <div className="import-section-heading">
+                        <span className="import-small-icon">
+                          <Globe size={18} />
+                        </span>
+                        <h3>Connect your account</h3>
+                      </div>
+                      <p>
+                        Your sign-in is saved in a dedicated local browser
+                        profile. Open the browser and sign in before your first
+                        sync.
                       </p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        {selectedFile
-                          ? `${(selectedFile.size / 1024).toFixed(1)} KB`
-                          : "Supports ZIP exports and watchlist.csv, ratings.csv, or diary.csv"}
-                      </p>
-                    </div>
-                  </div>
-
-                  {selectedFile && (
-                    <div className="flex justify-end">
                       <button
                         type="button"
-                        onClick={handleImportFile}
-                        disabled={isBusy}
-                        className="px-4 py-2 rounded-lg bg-shelf-amber hover:bg-shelf-amberHover text-black text-xs font-bold flex items-center gap-2 transition"
-                      >
-                        {isImporting ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <Upload className="w-4 h-4" />
-                        )}
-                        <span> Import selected file </span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                /* BROWSER SCRAPING TAB */
-                <div className="space-y-4">
-                  {/* Browser Login Notice Box */}
-                  <div className="p-4 rounded-xl bg-shelf-bg/80 border border-shelf-border space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-white flex items-center gap-2">
-                        <Globe className="w-4 h-4 text-shelf-amber" />
-                        <span> Letterboxd browser </span>
-                      </span>
-                      <button
-                        type="button"
+                        className="ui-button ui-button-secondary self-start"
                         onClick={handleOpenBrowser}
                         disabled={isBusy}
-                        className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-shelf-amber text-xs font-medium flex items-center gap-1.5 transition"
                       >
                         {isOpeningBrowser ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <Loader2 size={15} className="animate-spin" />
                         ) : (
-                          <ExternalLink className="w-3.5 h-3.5" />
+                          <ExternalLink size={15} />
                         )}
-                        <span> Open browser to sign in </span>
+                        Open browser to sign in
                       </button>
-                    </div>
-                    <p className="text-[11px] text-slate-400 leading-relaxed">
-                      {" "}
-                      Your browser profile is saved locally. Sign in if needed
-                      before starting a sync.{" "}
-                    </p>
-                  </div>
-
-                  {/* Scrape Form Inputs */}
-                  <div className="space-y-3 bg-shelf-bg/60 p-4 rounded-xl border border-shelf-border text-xs">
-                    <div>
-                      <label className="text-slate-300 font-medium block mb-1">
-                        {" "}
-                        Letterboxd username{" "}
-                      </label>
+                    </section>
+                    <label className="ui-field" htmlFor="letterboxd-username">
+                      <span>Letterboxd username</span>
                       <input
-                        type="text"
+                        id="letterboxd-username"
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
-                        placeholder="Your Letterboxd username"
-                        dir="ltr"
-                        className="w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-shelf-amber text-xs"
+                        placeholder="Your username"
+                        autoComplete="off"
+                        spellCheck={false}
+                        className="ui-input"
                       />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3 pt-1">
-                      <div>
-                        <label className="text-slate-300 font-medium block mb-1">
-                          {" "}
-                          Page limit per list{" "}
-                        </label>
+                    </label>
+                    <div className="import-sync-options">
+                      <label
+                        className="ui-field"
+                        htmlFor="letterboxd-page-limit"
+                      >
+                        <span>Page limit per list</span>
                         <input
+                          id="letterboxd-page-limit"
                           type="number"
                           min={1}
                           max={100}
                           value={maxPages}
                           onChange={(e) => setMaxPages(Number(e.target.value))}
-                          className="w-full bg-shelf-card border border-shelf-border rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-shelf-amber text-xs"
+                          className="ui-input"
                         />
-                        <span className="text-[10px] text-slate-500 mt-0.5 block">
-                          {" "}
-                          Each page contains up to 72 films.{" "}
+                        <small>Up to 72 films on each page.</small>
+                      </label>
+                      <label className="import-checkbox-card">
+                        <input
+                          type="checkbox"
+                          checked={includeWatchlist}
+                          onChange={(e) =>
+                            setIncludeWatchlist(e.target.checked)
+                          }
+                        />
+                        <span>
+                          <strong>Include watchlist</strong>
+                          <small>Import your next watches, too.</small>
                         </span>
-                      </div>
-
-                      <div className="flex flex-col justify-center pt-2">
-                        <label className="flex items-center gap-2 cursor-pointer text-slate-300">
-                          <input
-                            type="checkbox"
-                            checked={includeWatchlist}
-                            onChange={(e) =>
-                              setIncludeWatchlist(e.target.checked)
-                            }
-                            className="rounded bg-slate-800 border-shelf-border text-shelf-amber focus:ring-0"
-                          />
-                          <span> Include watchlist </span>
-                        </label>
-                      </div>
+                      </label>
                     </div>
-
-                    <div className="pt-2">
+                  </div>
+                ) : (
+                  <div
+                    role="tabpanel"
+                    id="file-panel"
+                    aria-labelledby="file-tab"
+                    className="import-panel"
+                  >
+                    <section className="import-browser-card">
+                      <div className="import-section-heading">
+                        <span className="import-small-icon">
+                          <FolderSync size={18} />
+                        </span>
+                        <h3>Saved HTML pages</h3>
+                        <span className="import-offline-badge">Offline</span>
+                      </div>
+                      <p>
+                        Import watched films and ratings from Letterboxd pages
+                        saved on this computer.
+                      </p>
+                      <label
+                        className="ui-field"
+                        htmlFor="letterboxd-html-folder"
+                      >
+                        <span>Folder path</span>
+                        <input
+                          id="letterboxd-html-folder"
+                          value={localFolderPath}
+                          onChange={(e) => setLocalFolderPath(e.target.value)}
+                          placeholder="for scraping"
+                          className="ui-input"
+                        />
+                      </label>
                       <button
                         type="button"
-                        onClick={handleSyncBrowser}
-                        disabled={isBusy || !username.trim()}
-                        className="w-full py-2.5 rounded-lg bg-shelf-amber hover:bg-shelf-amberHover text-black text-xs font-bold flex items-center justify-center gap-2 shadow-md transition disabled:opacity-50"
+                        className="ui-button ui-button-secondary self-start"
+                        onClick={handleSyncLocalFolder}
+                        disabled={isBusy}
                       >
-                        {isSyncingBrowser ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            <span> Reading pages and extracting films... </span>
-                          </>
+                        {isSyncingLocal ? (
+                          <Loader2 size={15} className="animate-spin" />
                         ) : (
-                          <>
-                            <Globe className="w-4 h-4" />
-                            <span> Start browser sync </span>
-                          </>
+                          <FolderSync size={15} />
                         )}
+                        Import folder
                       </button>
+                    </section>
+                    <div className="import-divider">
+                      <span>or use your Letterboxd export</span>
                     </div>
-
-                    {isSyncingBrowser && (
-                      <div className="p-3 rounded-lg bg-shelf-amber/10 border border-shelf-amber/30 text-shelf-amber text-xs flex items-start gap-2">
-                        <Loader2 className="w-4 h-4 animate-spin shrink-0 mt-0.5" />
-                        <div className="space-y-1">
-                          <p className="font-bold">
-                            {" "}
-                            Browser sync in progress...{" "}
-                          </p>
-                          <p className="text-[11px] text-slate-300">
-                            {" "}
-                            Reading pages and matching films may take several
-                            minutes. Keep this window open while the sync
-                            runs.{" "}
-                          </p>
-                        </div>
-                      </div>
-                    )}
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      onChange={handleFileChange}
+                      accept=".zip,.csv"
+                      className="hidden"
+                      aria-label="Choose Letterboxd export"
+                    />
+                    <button
+                      type="button"
+                      className="import-upload"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isBusy}
+                    >
+                      <span className="import-upload-icon">
+                        {selectedFile ? (
+                          <FileText size={22} />
+                        ) : (
+                          <Upload size={22} />
+                        )}
+                      </span>
+                      <strong>
+                        {selectedFile
+                          ? selectedFile.name
+                          : "Choose a ZIP or CSV file"}
+                      </strong>
+                      <span>
+                        {selectedFile
+                          ? `${(selectedFile.size / 1024).toFixed(1)} KB`
+                          : "Supports watchlist, ratings, diary, and full ZIP exports."}
+                      </span>
+                    </button>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Conflict & Rating Scale Options */}
-              <div className="grid grid-cols-2 gap-3 text-xs pt-1 border-t border-shelf-border">
-                <div className="space-y-1">
-                  <label className="text-slate-300 font-medium">
-                    {" "}
-                    Existing data{" "}
+                <div className="import-preferences">
+                  <label className="ui-field" htmlFor="import-conflict">
+                    <span>Existing data</span>
+                    <SelectField
+                      id="import-conflict"
+                      value={conflictPolicy}
+                      onValueChange={(value) =>
+                        setConflictPolicy(value as typeof conflictPolicy)
+                      }
+                      options={[
+                        {
+                          value: "PRESERVE_LOCAL",
+                          label: "Keep local changes",
+                        },
+                        {
+                          value: "OVERWRITE_LOCAL",
+                          label: "Use imported values",
+                        },
+                      ]}
+                    />
                   </label>
-                  <select
-                    value={conflictPolicy}
-                    onChange={(e: any) => setConflictPolicy(e.target.value)}
-                    className="w-full bg-shelf-bg border border-shelf-border rounded-lg p-2 text-slate-200 focus:outline-none focus:border-shelf-amber text-xs"
-                  >
-                    <option value="PRESERVE_LOCAL"> Keep local changes </option>
-                    <option value="OVERWRITE_LOCAL">
-                      {" "}
-                      Replace with imported values{" "}
-                    </option>
-                  </select>
+                  <label className="ui-field" htmlFor="import-rating-scale">
+                    <span>Rating scale</span>
+                    <SelectField
+                      id="import-rating-scale"
+                      value={scaleMode}
+                      onValueChange={(value) =>
+                        setScaleMode(value as typeof scaleMode)
+                      }
+                      options={[
+                        { value: "TEN_POINT", label: "10-point scale" },
+                        { value: "RAW", label: "5-star scale" },
+                      ]}
+                    />
+                  </label>
                 </div>
-
-                <div className="space-y-1">
-                  <label className="text-slate-300 font-medium">
-                    {" "}
-                    Rating scale{" "}
-                  </label>
-                  <select
-                    value={scaleMode}
-                    onChange={(e: any) => setScaleMode(e.target.value)}
-                    className="w-full bg-shelf-bg border border-shelf-border rounded-lg p-2 text-slate-200 focus:outline-none focus:border-shelf-amber text-xs"
+                {isSyncingBrowser && (
+                  <div className="import-notice" role="status">
+                    <Loader2 size={17} className="animate-spin shrink-0" />
+                    <div>
+                      <strong>Sync in progress</strong>
+                      <p>
+                        Reading pages and matching films may take a few minutes.
+                        Keep this window open.
+                      </p>
+                    </div>
+                  </div>
+                )}
+                {currentError && (
+                  <div
+                    className="import-notice import-notice-error"
+                    role="alert"
                   >
-                    <option value="TEN_POINT">
-                      {" "}
-                      Convert to 10-point ratings{" "}
-                    </option>
-                    <option value="RAW"> Keep 5-star ratings </option>
-                  </select>
+                    <AlertCircle size={17} className="shrink-0" />
+                    <span>
+                      {(currentError as any)?.response?.data?.error?.message ||
+                        (currentError as any)?.message ||
+                        "Unable to process the import."}
+                    </span>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="import-panel">
+                <div className="import-section-heading text-emerald-400">
+                  <CheckCircle size={22} />
+                  <h3>Import finished</h3>
+                </div>
+                <p className="text-sm leading-6 text-slate-400">
+                  {result.message}
+                </p>
+                <div className="import-result-grid">
+                  {[
+                    ["Items processed", result.total_items],
+                    ["Watched films", result.watched_count],
+                    ["Ratings found", result.ratings_count],
+                    ["Watchlist", result.watchlist_count],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <span>{label}</span>
+                      <strong>{value ?? 0}</strong>
+                    </div>
+                  ))}
                 </div>
               </div>
+            )}
+          </div>
 
-              {/* Error Alert */}
-              {currentError && (
-                <div className="p-3 rounded-lg bg-red-500/15 border border-red-500/30 text-red-300 text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>
-                    {(currentError as any)?.response?.data?.error?.message ||
-                      (currentError as any)?.message ||
-                      "Unable to connect or process the import."}
-                  </span>
-                </div>
-              )}
-            </>
-          ) : (
-            /* Results View */
-            <div className="space-y-4 py-2">
-              <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-3">
-                <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm">
-                  <CheckCircle className="w-5 h-5" />
-                  <span> Import finished </span>
-                </div>
-                <p className="text-xs text-slate-300">{result.message}</p>
-                <div className="grid grid-cols-2 gap-2 pt-2 text-xs text-slate-300">
-                  <div className="bg-shelf-bg/60 p-2.5 rounded-lg">
-                    {" "}
-                    Items processed:{" "}
-                    <strong className="text-white font-mono">
-                      {result.total_items ?? 0}
-                    </strong>
-                  </div>
-                  <div className="bg-shelf-bg/60 p-2.5 rounded-lg">
-                    {" "}
-                    Watched films:{" "}
-                    <strong className="text-white font-mono">
-                      {result.watched_count ?? 0}
-                    </strong>
-                  </div>
-                  <div className="bg-shelf-bg/60 p-2.5 rounded-lg">
-                    {" "}
-                    Ratings found:{" "}
-                    <strong className="text-white font-mono">
-                      {result.ratings_count ?? 0}
-                    </strong>
-                  </div>
-                  <div className="bg-shelf-bg/60 p-2.5 rounded-lg">
-                    {" "}
-                    Watchlist:{" "}
-                    <strong className="text-white font-mono">
-                      {result.watchlist_count ?? 0}
-                    </strong>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="p-4 border-t border-shelf-border flex items-center justify-end gap-2.5">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close dialog"
-            className="px-5 py-2 rounded-lg bg-slate-800 text-slate-200 hover:text-white text-xs font-medium transition"
-          >
-            {result ? "Close" : "Cancel"}
-          </button>
-        </div>
-      </div>
-    </div>
+          <footer className="dialog-footer">
+            <Dialog.Close className="ui-button ui-button-ghost">
+              {result ? "Close" : "Cancel"}
+            </Dialog.Close>
+            {!result && activeTab === "BROWSER" && (
+              <button
+                type="button"
+                className="ui-button ui-button-primary"
+                onClick={handleSyncBrowser}
+                disabled={isBusy || !username.trim()}
+              >
+                {isSyncingBrowser ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <RefreshCw size={16} />
+                )}
+                {isSyncingBrowser ? "Syncing…" : "Start browser sync"}
+              </button>
+            )}
+            {!result && activeTab === "LOCAL_FILES" && selectedFile && (
+              <button
+                type="button"
+                className="ui-button ui-button-primary"
+                onClick={handleImportFile}
+                disabled={isBusy}
+              >
+                {isImporting ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <Upload size={16} />
+                )}
+                Import file
+              </button>
+            )}
+          </footer>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 };
