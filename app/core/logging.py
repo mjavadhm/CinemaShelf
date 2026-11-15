@@ -11,13 +11,17 @@ def configure_logging(settings: Settings) -> None:
     log_level = getattr(logging, settings.log_level.upper(), logging.INFO)
     root_logger = logging.getLogger()
     root_logger.setLevel(log_level)
+    # HTTP request URLs can contain provider credentials in query parameters.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
 
     if root_logger.handlers:
         return
 
     formatter = logging.Formatter(
-        fmt="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S",
+        fmt="%(asctime)s | %(levelname)-7s | %(event)s | %(message)s",
+        defaults={"event": "app"},
+        datefmt="%H:%M:%S",
     )
 
     console_handler = logging.StreamHandler()

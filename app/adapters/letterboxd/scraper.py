@@ -27,11 +27,15 @@ class LetterboxdScraperPort(Protocol):
         """Open the browser with persistent profile for user login."""
         ...
 
-    def scrape_user_films(self, username: str, max_pages: int = 50) -> list[LetterboxdItem]:
+    def scrape_user_films(
+        self, username: str, max_pages: int = 50
+    ) -> list[LetterboxdItem]:
         """Scrape all pages of a user's watched films."""
         ...
 
-    def scrape_user_watchlist(self, username: str, max_pages: int = 50) -> list[LetterboxdItem]:
+    def scrape_user_watchlist(
+        self, username: str, max_pages: int = 50
+    ) -> list[LetterboxdItem]:
         """Scrape all pages of a user's watchlist."""
         ...
 
@@ -75,6 +79,10 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
                     "DrissionPage is not installed. Please install DrissionPage to automate Letterboxd."
                 ) from exc
 
+            logger.info(
+                "آماده‌سازی مرورگر اختصاصی Letterboxd…",
+                extra={"event": "letterboxd.browser.starting"},
+            )
             co = ChromiumOptions()
             self.settings.ensure_directories()
             co.set_user_data_path(str(self.profile_dir))
@@ -87,10 +95,15 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
         """Open visible browser to Letterboxd so user can log in or verify credentials."""
         with self._lock:
             page = self._ensure_page()
-            logger.info("Opening Letterboxd browser to: %s", url)
+            logger.info(
+                "باز کردن سایت Letterboxd برای ورود کاربر…",
+                extra={"event": "letterboxd.browser.opening"},
+            )
             page.get(url)
 
-    def scrape_user_films(self, username: str, max_pages: int = 50) -> list[LetterboxdItem]:
+    def scrape_user_films(
+        self, username: str, max_pages: int = 50
+    ) -> list[LetterboxdItem]:
         """Scrape all pages of a user's films collection following pagination."""
         clean_user = username.strip().lstrip("@")
         current_url = f"https://letterboxd.com/{clean_user}/films/"
@@ -100,22 +113,44 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
         with self._lock:
             page = self._ensure_page()
             while current_url and page_num <= max_pages:
-                logger.info("Scraping Letterboxd films page %d: %s", page_num, current_url)
-                page.get(current_url)
+                logger.info(
+                    "رفتن به صفحهٔ %d فیلم‌های دیده‌شده: %s",
+                    page_num,
+                    current_url,
+                    extra={"event": "letterboxd.page.requested"},
+                )
+                if page.get(current_url) is False:
+                    raise RuntimeError("Letterboxd page navigation failed")
                 try:
-                    page.wait.eles_loaded("css:li.griditem, div[data-component-class='LazyPoster']", timeout=3)
-                except Exception:
+                    page.wait.eles_loaded(
+                        "css:li.griditem, div[data-component-class='LazyPoster']",
+                        timeout=3,
+                    )
+                except Exception:  # noqa: BLE001 - browser readiness may fail while HTML is available
                     logger.debug("Timeout waiting for grid items on page %d", page_num)
 
+                logger.info(
+                    "صفحه دریافت شد؛ خواندن کارت‌های فیلم و نمره‌ها از HTML…",
+                    extra={"event": "letterboxd.page.loaded"},
+                )
                 html_content = page.html
                 items, next_url = self.parser.parse_html(
                     html_content,
                     default_type=LetterboxdItemType.WATCHED,
                 )
-                logger.info("Parsed %d films from page %d", len(items), page_num)
+                logger.info(
+                    "استخراج صفحهٔ %d: %d فیلم و %d نمره.",
+                    page_num,
+                    len(items),
+                    sum(item.rating is not None for item in items),
+                    extra={"event": "letterboxd.page.extracted"},
+                )
 
                 if not items:
-                    logger.info("No more films found on page %d, ending pagination.", page_num)
+                    logger.warning(
+                        "کارتی از این صفحه استخراج نشد؛ خالی بودن فهرست یا وضعیت دسترسی سایت را بررسی کنید.",
+                        extra={"event": "letterboxd.page.empty"},
+                    )
                     break
 
                 all_items.extend(items)
@@ -123,13 +158,25 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
                 if not next_url or next_url == current_url:
                     break
 
+                if page_num >= max_pages:
+                    logger.warning(
+                        "به سقف صفحات رسیدیم؛ صفحهٔ بعدی هنوز وجود دارد و دریافت کامل نیست.",
+                        extra={"event": "letterboxd.pagination.limited"},
+                    )
+                    break
+                logger.info(
+                    "صفحهٔ بعدی پیدا شد؛ ادامهٔ پیمایش…",
+                    extra={"event": "letterboxd.pagination.next"},
+                )
                 current_url = next_url
                 page_num += 1
                 time.sleep(0.3)
 
         return all_items
 
-    def scrape_user_watchlist(self, username: str, max_pages: int = 50) -> list[LetterboxdItem]:
+    def scrape_user_watchlist(
+        self, username: str, max_pages: int = 50
+    ) -> list[LetterboxdItem]:
         """Scrape all pages of a user's watchlist following pagination."""
         clean_user = username.strip().lstrip("@")
         current_url = f"https://letterboxd.com/{clean_user}/watchlist/"
@@ -139,22 +186,46 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
         with self._lock:
             page = self._ensure_page()
             while current_url and page_num <= max_pages:
-                logger.info("Scraping Letterboxd watchlist page %d: %s", page_num, current_url)
-                page.get(current_url)
+                logger.info(
+                    "رفتن به صفحهٔ %d واچ‌لیست: %s",
+                    page_num,
+                    current_url,
+                    extra={"event": "letterboxd.page.requested"},
+                )
+                if page.get(current_url) is False:
+                    raise RuntimeError("Letterboxd page navigation failed")
                 try:
-                    page.wait.eles_loaded("css:li.griditem, div[data-component-class='LazyPoster']", timeout=3)
-                except Exception:
-                    logger.debug("Timeout waiting for grid items on watchlist page %d", page_num)
+                    page.wait.eles_loaded(
+                        "css:li.griditem, div[data-component-class='LazyPoster']",
+                        timeout=3,
+                    )
+                except Exception:  # noqa: BLE001 - browser readiness may fail while HTML is available
+                    logger.debug(
+                        "Timeout waiting for grid items on watchlist page %d", page_num
+                    )
 
+                logger.info(
+                    "صفحه دریافت شد؛ خواندن کارت‌های فیلم و نمره‌ها از HTML…",
+                    extra={"event": "letterboxd.page.loaded"},
+                )
                 html_content = page.html
                 items, next_url = self.parser.parse_html(
                     html_content,
                     default_type=LetterboxdItemType.WATCHLIST,
                 )
-                logger.info("Parsed %d watchlist items from page %d", len(items), page_num)
+                logger.info(
+                    "استخراج صفحهٔ %d: %d فیلم و %d نمره.",
+                    page_num,
+                    len(items),
+                    sum(item.rating is not None for item in items),
+                    extra={"event": "letterboxd.page.extracted"},
+                )
 
                 if not items:
-                    logger.info("No more watchlist items found on page %d, ending pagination.", page_num)
+                    logger.warning(
+                        "کارتی از این صفحه استخراج نشد؛ خالی بودن فهرست یا وضعیت دسترسی سایت را بررسی کنید.",
+                        extra={"event": "letterboxd.page.empty"},
+                    )
                     break
 
                 all_items.extend(items)
@@ -162,6 +233,16 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
                 if not next_url or next_url == current_url:
                     break
 
+                if page_num >= max_pages:
+                    logger.warning(
+                        "به سقف صفحات رسیدیم؛ صفحهٔ بعدی هنوز وجود دارد و دریافت کامل نیست.",
+                        extra={"event": "letterboxd.pagination.limited"},
+                    )
+                    break
+                logger.info(
+                    "صفحهٔ بعدی پیدا شد؛ ادامهٔ پیمایش…",
+                    extra={"event": "letterboxd.pagination.next"},
+                )
                 current_url = next_url
                 page_num += 1
                 time.sleep(0.3)
@@ -223,9 +304,13 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
                 page.get(search_url)
 
                 try:
-                    page.wait.eles_loaded("css:ul.results li, .search-result", timeout=8)
-                except Exception:
-                    pass
+                    page.wait.eles_loaded(
+                        "css:ul.results li, .search-result", timeout=8
+                    )
+                except Exception:  # noqa: BLE001 - browser readiness may fail while HTML is available
+                    logger.debug(
+                        "Search results readiness timed out; inspecting current DOM"
+                    )
 
                 # Find result matching film
                 results = page.eles("css:ul.results li")
@@ -256,7 +341,9 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
                         matched_href = first_link.attr("href")
 
                 if not matched_href:
-                    logger.warning("No matching Letterboxd film found for '%s' (%s)", title, year)
+                    logger.warning(
+                        "No matching Letterboxd film found for '%s' (%s)", title, year
+                    )
                     raise RuntimeError(f"Could not find film '{title}' on Letterboxd")
 
                 logger.info("Opening matched film page: %s", matched_href)
@@ -264,9 +351,13 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
 
             # 2. On film page, locate user rating panel
             try:
-                page.wait.eles_loaded("css:section.actions-panel, #userpanel", timeout=8)
-            except Exception:
-                pass
+                page.wait.eles_loaded(
+                    "css:section.actions-panel, #userpanel", timeout=8
+                )
+            except Exception:  # noqa: BLE001 - browser readiness may fail while HTML is available
+                logger.debug(
+                    "Actions panel readiness timed out; inspecting current DOM"
+                )
 
             actions_panel = page.ele("css:section.actions-panel, #userpanel")
             if not actions_panel:
@@ -282,7 +373,9 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
 
             # 3. Locate rating radio or label for value
             # Values are 1 to 10
-            radio = page.ele(f"css:section.actions-panel input[type='radio'][value='{score}']")
+            radio = page.ele(
+                f"css:section.actions-panel input[type='radio'][value='{score}']"
+            )
             clicked = False
 
             if radio:
@@ -300,14 +393,22 @@ class LetterboxdBrowserScraper(LetterboxdScraperPort):
 
             if not clicked:
                 # Try finding star trigger by aria-label or star index
-                star_triggers = page.eles("css:section.actions-panel label.n70ETG_star-trigger, .rateit .rateit-star")
+                star_triggers = page.eles(
+                    "css:section.actions-panel label.n70ETG_star-trigger, .rateit .rateit-star"
+                )
                 if len(star_triggers) >= score:
                     star_triggers[score - 1].click()
                     clicked = True
 
             if not clicked:
-                raise RuntimeError(f"Could not find rating element for score {score} on Letterboxd")
+                raise RuntimeError(
+                    f"Could not find rating element for score {score} on Letterboxd"
+                )
 
             time.sleep(1.0)
-            logger.info("Successfully submitted rating %d/10 for '%s' on Letterboxd", score, title)
+            logger.info(
+                "Successfully submitted rating %d/10 for '%s' on Letterboxd",
+                score,
+                title,
+            )
             return True

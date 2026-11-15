@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import re
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -141,24 +143,48 @@ class IntegrationsService:
                 status_code=400,
             )
 
-        if include_watchlist:
-            items = self.letterboxd_scraper.scrape_all(username=username, max_pages=max_pages)
-        else:
-            items = self.letterboxd_scraper.scrape_user_films(username=username, max_pages=max_pages)
-
-        return await self._process_items(
-            items=items,
-            sync_type=f"LETTERBOXD_BROWSER_{username}",
-            conflict_policy=conflict_policy,
-            scale_mode=scale_mode,
+        logger.info(
+            "شروع همگام‌سازی Letterboxd؛ سقف پیمایش: %d صفحه برای هر فهرست.",
+            max_pages,
+            extra={"event": "letterboxd.sync.started"},
         )
+        try:
+            scrape = (
+                self.letterboxd_scraper.scrape_all
+                if include_watchlist
+                else self.letterboxd_scraper.scrape_user_films
+            )
+            items = await asyncio.to_thread(
+                scrape, username=username, max_pages=max_pages
+            )
+            logger.info(
+                "پیمایش سایت تمام شد؛ %d مورد برای تطبیق و ثبت آماده است.",
+                len(items),
+                extra={"event": "letterboxd.scrape.completed"},
+            )
+            return await self._process_items(
+                items=items,
+                sync_type=f"LETTERBOXD_BROWSER_{username}",
+                conflict_policy=conflict_policy,
+                scale_mode=scale_mode,
+            )
+        except Exception:
+            logger.error(
+                "همگام‌سازی متوقف شد؛ دریافت یا ثبت اطلاعات با خطا روبه‌رو شد.",
+                extra={"event": "letterboxd.sync.failed"},
+            )
+            raise
 
-    def open_letterboxd_browser(self, url: str = "https://letterboxd.com") -> dict[str, str]:
+    def open_letterboxd_browser(
+        self, url: str = "https://letterboxd.com"
+    ) -> dict[str, str]:
         """Open the browser with the persistent profile for Letterboxd login."""
         self.letterboxd_scraper.open_browser(url=url)
         return {"status": "opened", "url": url}
 
-    def rate_movie_on_letterboxd(self, work_id: int, rating: int) -> LetterboxdRateResponse:
+    def rate_movie_on_letterboxd(
+        self, work_id: int, rating: int
+    ) -> LetterboxdRateResponse:
         """Rate a movie on Letterboxd using the automated browser."""
         work = self.session.get(MediaWork, work_id)
         if not work:
@@ -169,7 +195,9 @@ class IntegrationsService:
             )
 
         # Look up existing Letterboxd slug or URI mapping
-        mapping = self.repository.get_external_mapping(IntegrationProvider.LETTERBOXD, f"work:{work_id}")
+        mapping = self.repository.get_external_mapping(
+            IntegrationProvider.LETTERBOXD, f"work:{work_id}"
+        )
         slug: str | None = None
         if mapping and "/film/" in mapping.external_key:
             m = re.search(r"/film/([^/]+)/?", mapping.external_key)
@@ -248,9 +276,23 @@ class IntegrationsService:
         items_failed = 0
         failed_errors: list[dict[str, Any]] = []
 
+        logger.info(
+            "شروع تطبیق و ثبت %d مورد در کتابخانه؛ %d نمره استخراج شده است.",
+            len(items),
+            ratings_count,
+            extra={"event": "letterboxd.import.started"},
+        )
         for item in items:
             items_processed += 1
             try:
+                logger.info(
+                    "تطبیق فیلم %d از %d: %s (%s)",
+                    items_processed,
+                    len(items),
+                    item.title,
+                    item.release_year or "—",
+                    extra={"event": "letterboxd.item.matching"},
+                )
                 work = await self._resolve_media_work(item)
                 if not work:
                     items_failed += 1
@@ -313,6 +355,16 @@ class IntegrationsService:
         if finished_run is None:
             finished_run = sync_run
 
+        logger.log(
+            logging.INFO if items_failed == 0 else logging.WARNING,
+            "پایان ثبت: %d بررسی، %d ایجاد، %d به‌روزرسانی، %d بدون تغییر، %d ناموفق.",
+            items_processed,
+            items_created,
+            items_updated,
+            items_processed - items_created - items_updated - items_failed,
+            items_failed,
+            extra={"event": "letterboxd.import.completed"},
+        )
         msg = (
             f"Successfully processed {items_processed} items "
             f"({items_created} created, {items_updated} updated, {items_failed} failed)."
