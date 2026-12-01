@@ -105,22 +105,6 @@ export const LibraryPage: React.FC<{
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isManageLibrariesOpen, setIsManageLibrariesOpen] = useState(false);
 
-  // Reset to page 1 on search, filter, or sort change
-  useEffect(() => {
-    setPage(1);
-  }, [
-    searchQuery,
-    selectedLibraryId,
-    selectedGenre,
-    resolutionFilter,
-    copies,
-    watchStatus,
-    watchlistStatus,
-    sortBy,
-    sortOrder,
-    pageSize,
-  ]);
-
   const { libraries } = useLibraries();
 
   const {
@@ -260,6 +244,22 @@ export const LibraryPage: React.FC<{
   useEffect(() => {
     if (page > currentPage) setPage(currentPage);
   }, [page, currentPage]);
+
+  // Reset to page 1 on search, filter, or sort change
+  useEffect(() => {
+    setPage(1);
+  }, [
+    searchQuery,
+    selectedLibraryId,
+    selectedGenre,
+    resolutionFilter,
+    copies,
+    watchStatus,
+    watchlistStatus,
+    sortBy,
+    sortOrder,
+    pageSize,
+  ]);
 
   const programmeFilms =
     page === 1 && !searchQuery.trim() && !hasActiveFilters

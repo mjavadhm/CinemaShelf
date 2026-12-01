@@ -1587,3 +1587,62 @@
     margin-left: 0;
   }
 }
+
+.home-page { --tonight-paper: #e7d9ca; }
+.tonight-heading, .home-section-title, .tonight-options, .tonight-actions, .pick-availability, .home-link, .next-pick {
+  display: flex; align-items: center; gap: 12px;
+}
+.tonight-heading, .home-section-title { justify-content: space-between; flex-wrap: wrap; }
+.tonight-heading { margin-bottom: 20px; }
+.tonight-options { flex-wrap: wrap; gap: 7px; }
+.tonight-options button { display: inline-flex; gap: 7px; align-items: center; border: 1px solid var(--line); padding: 8px 13px; border-radius: 20px; color: var(--caption); font-size: 13px; }
+.tonight-options button[aria-pressed=true] { color: var(--ink); background: var(--tonight-paper); border-color: var(--tonight-paper); }
+.tonight-feature { display: grid; grid-template-columns: minmax(0,.84fr) minmax(0,1.16fr); border-radius: 18px; overflow: hidden; background: var(--tonight-paper); color: #24202c; }
+.tonight-copy { padding: clamp(24px,3vw,54px); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+.tonight-facts, .pick-availability { font-size: 13px; }
+.tonight-copy h2 { font: 700 clamp(42px,5vw,82px)/.98 var(--display); letter-spacing: -.045em; overflow-wrap: anywhere; margin: 15px 0; }
+.pick-reason { font-size: clamp(14px,1.15vw,18px); max-width: 46ch; }
+.pick-availability { margin: 22px 0 9px; gap: 6px; }
+.tonight-actions { flex-wrap: wrap; }
+.tonight-actions .button-primary { background: #282430; color: white; }
+.next-pick { font-size: 13px; min-height: 39px; gap: 7px; }
+.next-pick:hover, .home-link:hover, .home-message a:hover { text-decoration: underline; }
+.tonight-art { display: grid; place-items: center; background: #100f17; min-height: 255px; position: relative; }
+.tonight-art img { position: absolute; width: 100%; height: 100%; object-fit: contain; }
+.home-section { margin-top: clamp(28px,3.8vw,60px); }
+.home-section-title { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.home-section-title h2, .home-message h2 { font: 700 clamp(25px,2.4vw,36px)/1.1 var(--display); letter-spacing: -.025em; }
+.home-section-title .ui-select-trigger { width: min(250px,100%); }
+.related-row, .recent-row { display: grid; gap: 16px; }
+.related-row { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.related-film, .recent-film { display: flex; gap: 14px; align-items: center; min-width: 0; }
+.related-film .film-poster { width: clamp(72px,8vw,120px); flex-shrink: 0; }
+.related-film h3 { font: 700 clamp(20px,1.7vw,28px)/1.1 var(--display); margin-block: 4px; }
+.related-film p, .related-film small, .recent-film small, .home-link, .home-note { color: var(--caption); font-size: 13px; }
+.related-film:hover h3, .recent-film:hover strong { text-decoration: underline; color: var(--stock); }
+.recent-row { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.recent-film .film-poster { width: 54px; flex-shrink: 0; }
+.recent-film strong, .recent-film small { display: block; }
+.recent-film strong { font-size: 14px; }
+.home-message { padding: clamp(24px,5vw,70px); background: var(--surface); border-radius: 16px; }
+.home-message a, .home-message button { display: inline-flex; align-items: center; gap: 6px; color: var(--stock); margin-top: 12px; }
+@media (max-width: 800px) {
+  .related-row { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .related-film { display: block; }
+  .related-film .film-poster { width: 100%; margin-bottom: 8px; }
+  .recent-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 640px) {
+  .site-bar-inner { grid-template-columns: minmax(0,1fr) auto auto; }
+  .destinations { gap: 10px; }
+  .destinations a { font-size: 12px; }
+  .tonight-feature { grid-template-columns: 1fr; }
+  .tonight-art { grid-row: 1; aspect-ratio: 16/9; min-height: 0; }
+  .tonight-copy { padding: 20px; }
+  .related-row { gap: 10px; }
+  .related-film h3 { font-size: 18px; overflow-wrap:anywhere; }
+  .recent-film { gap: 8px; }
+}
+@media (max-width: 390px) {
+  .destinations a span { display: none; }
+}

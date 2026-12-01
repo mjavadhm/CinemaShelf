@@ -51,7 +51,8 @@ export function AppLayout({
             CinemaShelf
           </NavLink>
           <nav className="destinations" aria-label="Main navigation">
-            <NavLink to="/" end>
+            <NavLink to="/" end>Home</NavLink>
+            <NavLink to="/library">
               Library
             </NavLink>
             <NavLink to="/watchlist">
@@ -67,7 +68,7 @@ export function AppLayout({
               value={searchQuery}
               onChange={(event) => {
                 setSearchQuery(event.target.value);
-                if (pathname !== "/") navigate("/");
+                if (pathname !== "/library") navigate("/library");
               }}
             />
           </div>

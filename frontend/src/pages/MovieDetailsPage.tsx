@@ -53,7 +53,6 @@ export const MovieDetailsPage: React.FC = () => {
     usePersonalActions(work?.id);
   const {
     openMediaFile,
-    openWork,
     openFileLocation,
     isOpening,
     isOpeningLocation,
@@ -110,17 +109,12 @@ export const MovieDetailsPage: React.FC = () => {
     setTimeout(() => setCopiedId(null), 1800);
   };
 
+  const playableFile = mediaFiles.find((file) => file.is_online);
   const handlePlayDirect = async () => {
-    if (!work) return;
+    if (!playableFile) return;
     try {
-      const firstOnline = mediaFiles.find((f) => f.is_online) || mediaFiles[0];
-      if (firstOnline) {
-        const res = await openMediaFile(firstOnline.id);
-        setPlaybackFeedback(res.message);
-      } else {
-        const res = await openWork(work.id);
-        setPlaybackFeedback(res.message);
-      }
+      const res = await openMediaFile(playableFile.id);
+      setPlaybackFeedback(res.message);
       setTimeout(() => setPlaybackFeedback(null), 3000);
     } catch (err: any) {
       setPlaybackFeedback("Unable to launch the media player.");
@@ -193,7 +187,7 @@ export const MovieDetailsPage: React.FC = () => {
             "This film could not be found in your library."}
         </p>
         <Link
-          to="/"
+          to="/library"
           className="inline-block px-4 py-2 rounded-lg bg-slate-800 text-xs text-slate-200 hover:text-white"
         >
           {" "}
@@ -220,7 +214,7 @@ export const MovieDetailsPage: React.FC = () => {
       ? "1080p"
       : mediaFiles.length > 0
         ? "720p"
-        : "Wanted";
+        : "No local copy";
 
   const inWatchlist = personalRecord?.in_watchlist ?? false;
   const currentRating = personalRecord?.user_rating;
@@ -235,7 +229,7 @@ export const MovieDetailsPage: React.FC = () => {
       {/* Top Back Navigation Button */}
       <div className="flex items-center justify-between">
         <Link
-          to="/"
+          to="/library"
           className="inline-flex items-center gap-2 text-xs font-medium text-slate-300 hover:text-shelf-amber bg-shelf-card border border-shelf-border px-3.5 py-2 rounded-lg transition"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -386,7 +380,7 @@ export const MovieDetailsPage: React.FC = () => {
 
           {/* Primary Action Buttons */}
           <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-shelf-border">
-            {mediaFiles.length > 0 ? (
+            {playableFile ? (
               <button
                 onClick={handlePlayDirect}
                 disabled={isOpening}
@@ -397,7 +391,7 @@ export const MovieDetailsPage: React.FC = () => {
                 ) : (
                   <Play className="w-4 h-4 fill-current" />
                 )}
-                <span> Play film ( {bestResolution})</span>
+                <span>Play film{playableFile.resolution ? ` (${playableFile.resolution})` : ""}</span>
               </button>
             ) : null}
 
@@ -432,14 +426,16 @@ export const MovieDetailsPage: React.FC = () => {
             </button>
 
             {/* Rematch Button */}
-            <button
-              onClick={() => setIsRematchOpen(true)}
-              className="px-4 py-2.5 rounded-xl bg-shelf-bg hover:bg-slate-800 text-shelf-amber hover:text-white border border-shelf-border text-xs font-medium flex items-center gap-2 transition"
-              title="Choose the correct title from TMDB if this media was matched incorrectly"
-            >
-              <RefreshCw className="w-4 h-4" />
-              <span> Correct movie match </span>
-            </button>
+            {libraryItem && (
+              <button
+                onClick={() => setIsRematchOpen(true)}
+                className="px-4 py-2.5 rounded-xl bg-shelf-bg hover:bg-slate-800 text-shelf-amber hover:text-white border border-shelf-border text-xs font-medium flex items-center gap-2 transition"
+                title="Choose the correct title from TMDB if this media was matched incorrectly"
+              >
+                <RefreshCw className="w-4 h-4" />
+                <span> Correct movie match </span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -513,8 +509,9 @@ export const MovieDetailsPage: React.FC = () => {
                     onClick={() =>
                       handleDownloadRelease(rel.id, rel.download_url)
                     }
+                    title={libraryItem ? undefined : "Add this film to a library to queue a download."}
                     disabled={
-                      isTriggeringDownload || downloadSuccessId === rel.id
+                      !libraryItem || isTriggeringDownload || downloadSuccessId === rel.id
                     }
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
                       downloadSuccessId === rel.id
@@ -551,24 +548,21 @@ export const MovieDetailsPage: React.FC = () => {
               Media files & versions ( {mediaFiles.length} versions){" "}
             </span>
           </h2>
-          <button
-            onClick={() => setIsRematchOpen(true)}
-            className="px-3 py-1.5 rounded-lg bg-shelf-card hover:bg-slate-800 text-shelf-amber border border-shelf-border text-xs flex items-center gap-1.5 transition"
-            title="Relink these media files to a different title from TMDB"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span> Correct match </span>
-          </button>
+          {libraryItem && (
+            <button
+              onClick={() => setIsRematchOpen(true)}
+              className="px-3 py-1.5 rounded-lg bg-shelf-card hover:bg-slate-800 text-shelf-amber border border-shelf-border text-xs flex items-center gap-1.5 transition"
+              title="Relink these media files to a different title from TMDB"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span> Correct match </span>
+            </button>
+          )}
         </div>
 
         {mediaFiles.length === 0 ? (
           <div className="p-8 text-center bg-shelf-card border border-shelf-border rounded-xl text-slate-400 text-xs space-y-2">
             <p> No media files linked to this film yet. </p>
-            <p className="text-slate-500">
-              {" "}
-              Find available releases above, then choose a version to download
-              with Aria2.{" "}
-            </p>
           </div>
         ) : (
           <div className="space-y-4">
