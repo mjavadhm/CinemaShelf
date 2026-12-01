@@ -132,8 +132,28 @@ export function relatedFilms(films: CatalogueFilm[], seed: CatalogueFilm) {
         Number(!!b.film.personal_record?.in_watchlist) -
           Number(!!a.film.personal_record?.in_watchlist) ||
         a.film.work.id - b.film.work.id,
-    )
-    .slice(0, 3);
+    );
+}
+
+export function favouriteSlides(films: CatalogueFilm[]) {
+  const favourites = films
+    .filter(film => film.work.work_type === "MOVIE" && (film.personal_record?.user_rating ?? 0) >= 7)
+    .sort((a, b) =>
+      (b.personal_record?.user_rating ?? 0) - (a.personal_record?.user_rating ?? 0) ||
+      a.work.title.localeCompare(b.work.title) || a.work.id - b.work.id
+    );
+  const slides = [];
+  const previews = new Set<string>();
+  for (const seed of favourites) {
+    const matches = relatedFilms(films, seed);
+    const preview = matches.slice(0, 4);
+    const signature = preview.map(({ film }) => film.work.id).sort((a, b) => a - b).join(",");
+    if (!preview.length || previews.has(signature)) continue;
+    slides.push({ seed, preview, total: matches.length });
+    previews.add(signature);
+    if (slides.length === 5) break;
+  }
+  return slides;
 }
 
 export function recentCopies(films: CatalogueFilm[]) {

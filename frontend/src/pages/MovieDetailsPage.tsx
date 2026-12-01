@@ -411,6 +411,12 @@ export const MovieDetailsPage: React.FC = () => {
               </span>
             </button>
 
+            {work.work_type === "MOVIE" && (libraryItem || inWatchlist || currentRating != null) && (
+              <Link to={`/works/${work.id}/similar`} className="similar-detail-link">
+                Similar films
+              </Link>
+            )}
+
             {/* Discover Zarfilm Releases Button */}
             <button
               onClick={handleDiscoverZarfilm}

@@ -9,18 +9,16 @@ import {
   HardDrive,
   Play,
   RotateCw,
-  Star,
 } from "lucide-react";
 import { useCatalogue } from "../hooks/useCatalogue";
 import { usePlaybackLaunch } from "../hooks/usePlaybackLaunch";
 import { getTmdbImageUrl, type CatalogueFilm } from "../types/api";
 import {
   recentCopies,
-  relatedFilms,
   tonightPicks,
 } from "../catalogue/recommendations";
 import { FilmPoster } from "../components/FilmPoster";
-import { SelectField } from "../components/ui/SelectField";
+import { FavouriteCarousel } from "../components/FavouriteCarousel";
 
 function TonightArtwork({ film }: { film: CatalogueFilm }) {
   const [failed, setFailed] = useState<string[]>([]);
@@ -56,7 +54,6 @@ export function HomePage() {
   const [shortOnly, setShort] = useState(false);
   const [watchlistOnly, setWatchlist] = useState(false);
   const [pickIndex, setPickIndex] = useState(0);
-  const [seedId, setSeedId] = useState<number>();
   const [playResult, setPlayResult] = useState<{
     id: number;
     message: string;
@@ -67,27 +64,6 @@ export function HomePage() {
     [films, shortOnly, watchlistOnly],
   );
   const pick = picks[pickIndex % (picks.length || 1)];
-  const favourites = useMemo(
-    () =>
-      films
-        .filter(
-          (f) =>
-            f.work.work_type === "MOVIE" &&
-            (f.personal_record?.user_rating ?? 0) >= 7,
-        )
-        .sort(
-          (a, b) =>
-            b.personal_record!.user_rating! - a.personal_record!.user_rating! ||
-            a.work.title.localeCompare(b.work.title),
-        ),
-    [films],
-  );
-  const seed =
-    favourites.find((film) => film.work.id === seedId) ?? favourites[0];
-  const related = useMemo(
-    () => (seed ? relatedFilms(films, seed) : []),
-    [films, seed],
-  );
   const recent = useMemo(() => recentCopies(films), [films]);
 
   async function play() {
@@ -246,52 +222,7 @@ export function HomePage() {
         </section>
       )}
 
-      {seed && (
-        <section className="home-section">
-          <div className="home-section-title">
-            <h2>Because you liked</h2>
-            <SelectField
-              id="favourite-seed"
-              label="Choose a film you liked"
-              value={String(seed.work.id)}
-              onValueChange={(v) => setSeedId(Number(v))}
-              options={favourites.map((f) => ({
-                value: String(f.work.id),
-                label: f.work.title,
-              }))}
-              icon={<Star size={15} />}
-            />
-          </div>
-          {related.length ? (
-            <div className="related-row">
-              {related.map(({ film, reason }) => (
-                <Link
-                  key={film.work.id}
-                  to={`/works/${film.work.id}`}
-                  className="related-film"
-                >
-                  <FilmPoster
-                    id={film.work.id}
-                    title={film.work.title}
-                    path={film.work.poster_path}
-                    year={film.work.release_year}
-                  />
-                  <div>
-                    <small>{film.work.release_year}</small>
-                    <h3>{film.work.title}</h3>
-                    <p>{reason}</p>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <p className="home-note">
-              No unwatched matches for this film in your collection. Try another
-              favourite.
-            </p>
-          )}
-        </section>
-      )}
+      <FavouriteCarousel films={films} />
 
       {recent.length > 0 && (
         <section className="home-section">

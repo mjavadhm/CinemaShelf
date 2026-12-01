@@ -1612,14 +1612,10 @@
 .home-section { margin-top: clamp(28px,3.8vw,60px); }
 .home-section-title { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .home-section-title h2, .home-message h2 { font: 700 clamp(25px,2.4vw,36px)/1.1 var(--display); letter-spacing: -.025em; }
-.home-section-title .ui-select-trigger { width: min(250px,100%); }
-.related-row, .recent-row { display: grid; gap: 16px; }
-.related-row { grid-template-columns: repeat(3,minmax(0,1fr)); }
-.related-film, .recent-film { display: flex; gap: 14px; align-items: center; min-width: 0; }
-.related-film .film-poster { width: clamp(72px,8vw,120px); flex-shrink: 0; }
-.related-film h3 { font: 700 clamp(20px,1.7vw,28px)/1.1 var(--display); margin-block: 4px; }
-.related-film p, .related-film small, .recent-film small, .home-link, .home-note { color: var(--caption); font-size: 13px; }
-.related-film:hover h3, .recent-film:hover strong { text-decoration: underline; color: var(--stock); }
+.recent-row { display: grid; gap: 16px; }
+.recent-film { display: flex; gap: 14px; align-items: center; min-width: 0; }
+.recent-film small, .home-link, .home-note { color: var(--caption); font-size: 13px; }
+.recent-film:hover strong { text-decoration: underline; color: var(--stock); }
 .recent-row { grid-template-columns: repeat(4,minmax(0,1fr)); }
 .recent-film .film-poster { width: 54px; flex-shrink: 0; }
 .recent-film strong, .recent-film small { display: block; }
@@ -1627,9 +1623,6 @@
 .home-message { padding: clamp(24px,5vw,70px); background: var(--surface); border-radius: 16px; }
 .home-message a, .home-message button { display: inline-flex; align-items: center; gap: 6px; color: var(--stock); margin-top: 12px; }
 @media (max-width: 800px) {
-  .related-row { grid-template-columns: repeat(3,minmax(0,1fr)); }
-  .related-film { display: block; }
-  .related-film .film-poster { width: 100%; margin-bottom: 8px; }
   .recent-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 640px) {
@@ -1639,10 +1632,78 @@
   .tonight-feature { grid-template-columns: 1fr; }
   .tonight-art { grid-row: 1; aspect-ratio: 16/9; min-height: 0; }
   .tonight-copy { padding: 20px; }
-  .related-row { gap: 10px; }
-  .related-film h3 { font-size: 18px; overflow-wrap:anywhere; }
   .recent-film { gap: 8px; }
 }
 @media (max-width: 390px) {
   .destinations a span { display: none; }
+}
+
+.favourite-carousel {
+  scroll-margin-top: 85px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #2a2937;
+}
+.favourite-slide {
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.45fr);
+  align-items: center;
+  gap: clamp(20px, 4vw, 72px);
+  padding: clamp(22px, 3vw, 48px);
+  touch-action: pan-y pinch-zoom;
+}
+.favourite-intro h2, .similar-heading h1 {
+  font: 700 clamp(38px, 4.7vw, 80px)/1 var(--display);
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.favourite-intro h2 span, .similar-heading h1 span {
+  display: block;
+  font: 500 clamp(15px, 1.2vw, 20px)/1.4 var(--body, sans-serif);
+  letter-spacing: 0;
+  color: var(--caption);
+  margin-bottom: 8px;
+}
+.similar-cta, .similar-detail-link, .similar-back { display: inline-flex; align-items: center; gap: 8px; }
+.similar-cta { margin-top: clamp(18px, 2.4vw, 38px); color: var(--stock); font-weight: 600; }
+.favourite-slide:hover .similar-cta, .similar-back:hover, .similar-grid a:hover h2 { text-decoration: underline; }
+.favourite-posters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, 1.25vw, 22px); }
+.favourite-posters figcaption {
+  font-weight: 600; font-size: clamp(12px, 1vw, 16px); line-height: 1.3;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: 8px;
+}
+.favourite-controls { display: flex; align-items: center; justify-content: center; gap: 9px; background: #242330; }
+.slide-arrow, .slide-segments button { display: grid; place-items: center; min-height: 44px; }
+.slide-arrow { width: 44px; color: var(--caption); }
+.slide-arrow:hover { color: white; }
+.slide-segments { display: flex; }
+.slide-segments button { width: clamp(30px, 3vw, 48px); padding: 0 3px; }
+.slide-segments button::before { content: ''; width: 100%; height: 4px; background: #666473; border-radius: 5px; }
+.slide-segments button[aria-current]::before { background: var(--stock); height: 6px; }
+.slide-segments button:hover::before { background: #e8defc; }
+.favourite-slide:focus-visible, .favourite-controls button:focus-visible { outline: 2px solid var(--stock); outline-offset: -3px; }
+.similar-back { color: var(--caption); font-size: 14px; padding: 8px 0; }
+.similar-heading { display: flex; align-items: center; gap: clamp(18px, 2.5vw, 40px); margin: 20px 0 32px; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+.similar-heading > .film-poster { width: clamp(70px, 8vw, 108px); flex-shrink: 0; }
+.similar-heading p, .similar-grid p { color: var(--caption); font-size: 14px; margin-top: 8px; }
+.similar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 28px clamp(12px, 2vw, 30px); }
+.similar-grid li, .similar-heading > div { min-width: 0; }
+.similar-grid a { display: block; }
+.similar-grid h2 { font: 700 clamp(18px, 1.5vw, 24px)/1.13 var(--display); margin-top: 10px; }
+.similar-grid p { margin-top: 5px; }
+.similar-detail-link { padding: 9px 16px; font-size: 13px; border: 1px solid var(--line); border-radius: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .favourite-posters { animation: favourite-reveal .22s ease-out; }
+  @keyframes favourite-reveal { from { opacity: .6; transform: translateX(10px); } to { opacity: 1; transform: translateX(0); } }
+}
+@media (max-width: 740px) {
+  .favourite-slide { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; }
+  .favourite-intro h2 { font-size: clamp(29px, 7vw, 46px); }
+  .similar-cta { margin-top: 12px; font-size: 14px; }
+}
+@media (max-width: 500px) {
+  .favourite-posters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .favourite-posters figure:nth-child(n+4) { display: none; }
+  .similar-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { matchesCopyFilter } from "../src/catalogue/availability.ts";
-import { recentCopies, relatedFilms, tonightPicks } from "../src/catalogue/recommendations.ts";
+import { favouriteSlides, recentCopies, relatedFilms, tonightPicks } from "../src/catalogue/recommendations.ts";
 
 function film(id, { directors = [], genres = [], personal = null, files = [], runtime = null, linked = false } = {}) {
   return {
@@ -54,4 +54,28 @@ test("fileless ratings and offline copies have distinct filters and import dates
   assert.equal(matchesCopyFilter(offline, "PLAYABLE"), false);
   const multi = film(5, { files: [{ created_at: "2026-01-01" }, { created_at: "2026-05-01" }] });
   assert.deepEqual(recentCopies([fileless, offline, multi]).map(p => p.film.work.id), [5, 2]);
+});
+
+test("favourite previews skip empty and duplicate groups and preserve the full ranking", () => {
+  const personal = { user_rating: 10 };
+  const top = film(1, { personal, genres: ["Drama"] });
+  const duplicate = film(2, { personal, genres: ["Drama"] });
+  const noMatches = film(3, { personal, genres: ["Comedy"] });
+  const unseen = Array.from({ length: 7 }, (_, i) => film(10 + i, { genres: ["Drama"] }));
+  const rows = [top, duplicate, noMatches, ...unseen];
+  const slides = favouriteSlides(rows);
+  assert.equal(slides.length, 1);
+  assert.equal(slides[0].seed.work.id, top.work.id);
+  assert.equal(slides[0].total, unseen.length);
+  assert.deepEqual(slides[0].preview, relatedFilms(rows, top).slice(0, 4));
+  assert.deepEqual(favouriteSlides([top]), []);
+});
+
+test("a full carousel has five distinct groups with the highest personal ratings", () => {
+  const rows = [];
+  for (let id = 1; id <= 7; id++) {
+    const genres = [String(id)];
+    rows.push(film(id, { personal: { user_rating: id < 3 ? 7 : 10 }, genres }), film(20 + id, { genres }));
+  }
+  assert.deepEqual(favouriteSlides(rows).map(({ seed }) => seed.work.id), [3, 4, 5, 6, 7]);
 });
