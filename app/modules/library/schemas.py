@@ -279,3 +279,28 @@ class CategorizeResponse(BaseModel):
     categories: list[str]
     destination_path: str
 
+
+
+class CatalogueFile(BaseModel):
+    """Only the file facts needed to browse the catalogue and choose playback."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    resolution: str | None
+    source_type: str | None
+    is_online: bool
+    created_at: datetime
+
+
+class CatalogueFilm(BaseModel):
+    work: MediaWorkSummaryResponse
+    library_item_id: int | None
+    status: LibraryItemStatus | None
+    added_at: datetime
+    library_ids: list[int]
+    personal_record: PersonalSummary | None
+    media_files: list[CatalogueFile]
+    directors: list[str]
+    backdrop_path: str | None
+    letterboxd_linked: bool

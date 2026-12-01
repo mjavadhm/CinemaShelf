@@ -25,6 +25,9 @@ from app.modules.library.models import (
 from app.modules.library.repository import LibraryRepository
 from app.modules.library.scanner import LibraryScanner
 from app.modules.library.schemas import (
+    CatalogueFile,
+    CatalogueFilm,
+    PersonalSummary,
     DirectoryBrowseResponse,
     DirectoryEntry,
     LibraryCreate,
@@ -38,6 +41,7 @@ from app.modules.library.schemas import (
     StorageVolumeResponse,
 )
 from app.modules.metadata.models import WorkType
+from app.modules.metadata.schemas import MediaWorkSummaryResponse
 from app.modules.metadata.service import MetadataService
 
 
@@ -52,6 +56,25 @@ class LibraryService:
         self.session = session
         self.repository = LibraryRepository(session)
         self.metadata_service = metadata_service or MetadataService(session)
+
+    def catalogue(self) -> list[CatalogueFilm]:
+        films = []
+        for work in self.repository.catalogue_works():
+            item = work.library_item
+            personal = work.personal_record
+            films.append(CatalogueFilm(
+                work=MediaWorkSummaryResponse.model_validate(work),
+                library_item_id=item.id if item else None,
+                status=item.status if item else None,
+                added_at=item.added_at if item else personal.created_at,
+                library_ids=[membership.library_id for membership in work.library_memberships],
+                personal_record=PersonalSummary.model_validate(personal) if personal else None,
+                media_files=[CatalogueFile.model_validate(file) for file in item.media_files] if item else [],
+                directors=sorted({credit.person.name for credit in work.credits}),
+                backdrop_path=work.backdrop_path,
+                letterboxd_linked=bool(work.external_mappings),
+            ))
+        return films
 
     async def add_to_library(self, request: LibraryItemCreate) -> LibraryItem:
         """Add a MediaWork to the local library."""

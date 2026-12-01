@@ -4,9 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { FilmBackdrop } from "./FilmBackdrop";
 import { getWorkDetails } from "../api/endpoints";
-import { getTmdbImageUrl, type LibraryItem } from "../types/api";
+import { getTmdbImageUrl, type CatalogueFilm } from "../types/api";
 
-export function FilmProgramme({ films }: { films: LibraryItem[] }) {
+export function FilmProgramme({ films }: { films: CatalogueFilm[] }) {
   const [index, setIndex] = useState(0);
   const position = index % films.length;
   const { work, personal_record } = films[position];

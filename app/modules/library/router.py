@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db_session
 from app.modules.library.models import LibraryItemStatus
 from app.modules.library.schemas import (
+    CatalogueFilm,
     CategorizeRequest,
     CategorizeResponse,
     DirectoryBrowseResponse,
@@ -36,6 +37,13 @@ def get_library_service(
 ) -> LibraryService:
     """Dependency injector for LibraryService."""
     return LibraryService(session=session)
+
+
+@router.get("/catalogue", response_model=list[CatalogueFilm])
+def personal_catalogue(
+    service: Annotated[LibraryService, Depends(get_library_service)],
+) -> list[CatalogueFilm]:
+    return service.catalogue()
 
 
 @router.post(

@@ -14,7 +14,8 @@ from app.modules.library.models import (
     MediaFile,
     ScanJob,
 )
-from app.modules.metadata.models import MediaWork
+from app.modules.integrations.models import ExternalItemMapping, IntegrationProvider
+from app.modules.metadata.models import MediaWork, WorkCredit
 from app.modules.personal.models import PersonalRecord, WatchStatus
 
 
@@ -23,6 +24,32 @@ class LibraryRepository:
 
     def __init__(self, session: Session) -> None:
         self.session = session
+
+    def catalogue_works(self) -> Sequence[MediaWork]:
+        """One work per archive entry, personal rating or watchlist selection."""
+        stmt = (
+            select(MediaWork)
+            .outerjoin(MediaWork.library_item)
+            .outerjoin(MediaWork.personal_record)
+            .where(or_(
+                LibraryItem.id.is_not(None),
+                PersonalRecord.user_rating.is_not(None),
+                PersonalRecord.in_watchlist.is_(True),
+            ))
+            .options(
+                joinedload(MediaWork.personal_record),
+                joinedload(MediaWork.library_item).selectinload(LibraryItem.media_files)
+                .joinedload(MediaFile.root),
+                selectinload(MediaWork.library_memberships),
+                selectinload(MediaWork.external_mappings.and_(
+                    ExternalItemMapping.provider == IntegrationProvider.LETTERBOXD
+                )),
+                selectinload(MediaWork.credits.and_(WorkCredit.job == "Director"))
+                .joinedload(WorkCredit.person),
+            )
+            .order_by(MediaWork.id)
+        )
+        return self.session.scalars(stmt).all()
 
     def get_item_by_id(self, item_id: int) -> LibraryItem | None:
         """Fetch LibraryItem by ID with work and media files eagerly loaded."""

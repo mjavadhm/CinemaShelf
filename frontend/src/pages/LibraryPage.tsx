@@ -1,4 +1,5 @@
 import { FilmProgramme } from "../components/FilmProgramme";
+import { hasWatched, type CopyFilter } from "../catalogue/availability";
 import { FilmPoster } from "../components/FilmPoster";
 import { SelectField } from "../components/ui/SelectField";
 import React, { useState, useEffect } from "react";
@@ -23,9 +24,17 @@ import {
 } from "lucide-react";
 import { useLibraryItems } from "../hooks/useLibraryItems";
 import { useLibraries } from "../hooks/useLibraries";
-import { LibraryItem } from "../types/api";
+import type { CatalogueFilm } from "../types/api";
 import { AddWorkModal } from "../components/AddWorkModal";
 import { ManageLibrariesModal } from "../components/ManageLibrariesModal";
+
+const copyLabels: Record<CopyFilter, string> = {
+  ALL: "All titles",
+  WITH_FILE: "With a local copy",
+  NO_FILE: "No local copy",
+  LETTERBOXD_NO_FILE: "Letterboxd rated, no copy",
+  PLAYABLE: "Playable now",
+};
 
 function getPageRange(current: number, total: number): number[] {
   if (total <= 7) {
@@ -43,7 +52,7 @@ function getPageRange(current: number, total: number): number[] {
   return pages;
 }
 
-function getBestResolution(item: LibraryItem): string {
+function getBestResolution(item: CatalogueFilm): string {
   const files = item.media_files || [];
   if (
     files.some(
@@ -66,7 +75,7 @@ function getBestResolution(item: LibraryItem): string {
   return "SD";
 }
 
-function isItemOnline(item: LibraryItem): boolean {
+function isItemOnline(item: CatalogueFilm): boolean {
   const files = item.media_files || [];
   if (files.length === 0) return false;
   return files.some((f) => f.is_online);
@@ -80,7 +89,7 @@ export const LibraryPage: React.FC<{
     null,
   );
   const [resolutionFilter, setResolutionFilter] = useState<string>("ALL");
-  const [onlineOnly, setOnlineOnly] = useState<boolean>(false);
+  const [copies, setCopies] = useState<CopyFilter>("ALL");
   const [selectedGenre, setSelectedGenre] = useState<string>("ALL");
   const [watchStatus, setWatchStatus] = useState<
     "ALL" | "WATCHED" | "UNWATCHED"
@@ -104,7 +113,7 @@ export const LibraryPage: React.FC<{
     selectedLibraryId,
     selectedGenre,
     resolutionFilter,
-    onlineOnly,
+    copies,
     watchStatus,
     watchlistStatus,
     sortBy,
@@ -122,7 +131,7 @@ export const LibraryPage: React.FC<{
     totalPages,
     isLoading,
     isFetching,
-    isPlaceholderData,
+    currentPage,
     isError,
     error,
   } = useLibraryItems({
@@ -130,7 +139,7 @@ export const LibraryPage: React.FC<{
     search: searchQuery,
     genre: selectedGenre,
     resolution: resolutionFilter,
-    onlineOnly,
+    copies,
     watchStatus,
     inWatchlist: watchlistStatus,
     sortBy,
@@ -143,7 +152,7 @@ export const LibraryPage: React.FC<{
     selectedLibraryId !== null ||
     selectedGenre !== "ALL" ||
     resolutionFilter !== "ALL" ||
-    onlineOnly ||
+    copies !== "ALL" ||
     watchStatus !== "ALL" ||
     watchlistStatus !== "ALL" ||
     sortBy !== "user_rating" ||
@@ -153,7 +162,7 @@ export const LibraryPage: React.FC<{
     setSelectedLibraryId(null);
     setSelectedGenre("ALL");
     setResolutionFilter("ALL");
-    setOnlineOnly(false);
+    setCopies("ALL");
     setWatchStatus("ALL");
     setWatchlistStatus("ALL");
     setSortBy("user_rating");
@@ -225,12 +234,12 @@ export const LibraryPage: React.FC<{
           },
         ]
       : []),
-    ...(onlineOnly
+    ...(copies !== "ALL"
       ? [
           {
             key: "online",
-            label: "Connected drives",
-            clear: () => setOnlineOnly(false),
+            label: copyLabels[copies],
+            clear: () => setCopies("ALL"),
           },
         ]
       : []),
@@ -248,13 +257,16 @@ export const LibraryPage: React.FC<{
           ? "Highest first"
           : "Lowest first";
 
+  useEffect(() => {
+    if (page > currentPage) setPage(currentPage);
+  }, [page, currentPage]);
+
   const programmeFilms =
-    page === 1 && !searchQuery.trim() && !hasActiveFilters && !isPlaceholderData
+    page === 1 && !searchQuery.trim() && !hasActiveFilters
       ? items
           .slice(0, 3)
           .filter((item) => item.personal_record?.user_rating != null)
       : [];
-
   return (
     <div className="catalogue">
       {programmeFilms.length > 0 && <FilmProgramme films={programmeFilms} />}
@@ -298,6 +310,19 @@ export const LibraryPage: React.FC<{
             id="filter-fields"
             className={`rail-fields ${filtersOpen ? "rail-fields-open" : ""}`}
           >
+            <label className="filter-field" htmlFor="copies-filter">
+              <span>Copies</span>
+              <SelectField
+                id="copies-filter"
+                value={copies}
+                onValueChange={(value) => setCopies(value as CopyFilter)}
+                active={copies !== "ALL"}
+                options={Object.entries(copyLabels).map(([value, label]) => ({
+                  value,
+                  label,
+                }))}
+              />
+            </label>
             <label className="filter-field" htmlFor="library-filter">
               <span>Library</span>
               <SelectField
@@ -332,10 +357,7 @@ export const LibraryPage: React.FC<{
               />
             </label>
             <label className="filter-field" htmlFor="resolution-filter">
-              <span>
-                Resolution{" "}
-                <span className="text-slate-600 font-normal">/ page</span>
-              </span>
+              <span>Resolution</span>
               <SelectField
                 id="resolution-filter"
                 value={resolutionFilter}
@@ -390,24 +412,6 @@ export const LibraryPage: React.FC<{
                 ))}
               </div>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={onlineOnly}
-              aria-label="Connected drives only on this page"
-              onClick={() => setOnlineOnly(!onlineOnly)}
-              className={`availability-control availability-inline ${onlineOnly ? "availability-control-active" : ""}`}
-            >
-              <HardDrive className="w-4 h-4 shrink-0" />
-              <span id="availability-description" className="flex-1 text-left">
-                Connected on this page
-              </span>
-              <span
-                className={`switch-track ${onlineOnly ? "switch-track-on" : ""}`}
-              >
-                <span />
-              </span>
-            </button>
           </div>
           {activeFilters.length > 0 && (
             <div
@@ -615,18 +619,13 @@ export const LibraryPage: React.FC<{
                 const isOnline = isItemOnline(item);
                 const pr = item.personal_record;
                 const userRating = pr?.user_rating;
-                const isWatched =
-                  pr?.watch_status === "COMPLETED" ||
-                  pr?.watch_status === "WATCHED" ||
-                  pr?.watch_status === "WATCHING" ||
-                  (pr?.watch_count || 0) > 0 ||
-                  userRating != null;
+                const isWatched = hasWatched(item);
                 const inWatchlist = Boolean(pr?.in_watchlist);
 
                 return (
                   <Link
                     to={`/works/${movie.id}`}
-                    key={item.id}
+                    key={movie.id}
                     className="movie-card group"
                   >
                     <FilmPoster
@@ -679,8 +678,8 @@ export const LibraryPage: React.FC<{
                         <span>
                           {item.media_files?.length
                             ? `${isOnline ? "Available" : "Offline"} / ${bestRes}`
-                            : bestRes === "Wanted"
-                              ? "Wanted / No local file"
+                            : item.letterboxd_linked && userRating != null
+                              ? "Letterboxd / No local file"
                               : "No local file"}
                         </span>
                         {isWatched && (

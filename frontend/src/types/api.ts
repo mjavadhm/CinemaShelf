@@ -490,3 +490,16 @@ export interface LLMTestPromptResponse {
   error_message?: string | null;
 }
 
+
+export interface CatalogueFilm {
+  work: MediaWorkSummary;
+  library_item_id: number | null;
+  status: LibraryItemStatus | null;
+  added_at: string;
+  library_ids: number[];
+  personal_record: PersonalSummary | null;
+  media_files: Pick<MediaFile, 'id' | 'resolution' | 'source_type' | 'is_online' | 'created_at'>[];
+  directors: string[];
+  backdrop_path: string | null;
+  letterboxd_linked: boolean;
+}
