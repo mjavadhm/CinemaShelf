@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import {
-  ArrowRight,
+  ArrowLeft,
   Film,
   Clapperboard,
   Star,
@@ -59,13 +59,13 @@ export const PersonDetailsPage: React.FC = () => {
           to="/"
           className="inline-flex items-center gap-2 text-xs font-medium text-slate-300 hover:text-shelf-amber bg-shelf-card border border-shelf-border px-3.5 py-2 rounded-lg transition"
         >
-          <ArrowRight className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4" />
           <span> Back to library </span>
         </Link>
       </div>
 
       {/* Person Bio Hero */}
-      <div className="bg-shelf-card border border-shelf-border rounded-2xl p-6 flex flex-col sm:flex-row gap-6 items-center sm:items-start shadow-xl">
+      <div className="detail-lead flex flex-col sm:flex-row gap-6 items-center sm:items-start">
         <div className="w-32 h-40 sm:w-40 sm:h-52 rounded-xl overflow-hidden bg-slate-900 border border-white/10 shrink-0 shadow-lg">
           {person.profile_path ? (
             <img
@@ -82,7 +82,7 @@ export const PersonDetailsPage: React.FC = () => {
 
         <div className="flex-1 text-center sm:text-left space-y-3">
           <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
+            <h1 className="detail-title">
               {person.name}
             </h1>
           </div>

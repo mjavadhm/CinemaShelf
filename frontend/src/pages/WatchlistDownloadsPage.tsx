@@ -1,18 +1,13 @@
-import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import React, { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import {
-  Bookmark,
   Download,
   Pause,
   Play,
   Trash2,
   FolderOpen,
-  ArrowDownCircle,
   RefreshCw,
   Loader2,
-  Film,
-  ExternalLink,
-  CheckCircle2,
 } from "lucide-react";
 import {
   useWatchlistWorks,
@@ -20,7 +15,7 @@ import {
 } from "../hooks/usePersonalActions";
 import { useDownloadQueue } from "../hooks/useDownloadQueue";
 import { usePlaybackLaunch } from "../hooks/usePlaybackLaunch";
-import { getTmdbImageUrl } from "../types/api";
+import { FilmPoster } from "../components/FilmPoster";
 import { LetterboxdImportModal } from "../components/LetterboxdImportModal";
 
 export const WatchlistDownloadsPage: React.FC = () => {
@@ -34,7 +29,7 @@ export const WatchlistDownloadsPage: React.FC = () => {
     refetch: refetchWatchlist,
   } = useWatchlistWorks();
   const { toggleWatchlist } = usePersonalActions();
-  const { openFileLocation, openDirectoryPath } = usePlaybackLaunch();
+  const { openDirectoryPath } = usePlaybackLaunch();
 
   const {
     tasks,
@@ -50,6 +45,13 @@ export const WatchlistDownloadsPage: React.FC = () => {
     isLoading: isLoadingDownloads,
   } = useDownloadQueue();
 
+  const downloadsSection = useRef<HTMLElement>(null);
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash === "#downloads" && !isLoadingWatchlist)
+      downloadsSection.current?.scrollIntoView();
+  }, [hash, isLoadingWatchlist]);
+
   const handleOpenTaskFolder = async (destDir: string) => {
     try {
       await openDirectoryPath(destDir);
@@ -64,25 +66,20 @@ export const WatchlistDownloadsPage: React.FC = () => {
     <div className="space-y-8">
       {/* Top Section: Compact Watchlist Grid */}
       <section className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-bold text-white flex items-center gap-2">
-              <Bookmark className="w-5 h-5 text-shelf-amber" />
-              <span> Watchlist ( {watchlistWorks?.length || 0} titles) </span>
-            </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              {" "}
-              Your next watches, all in one place.{" "}
-            </p>
-          </div>
-
-          {/* Letterboxd Import Trigger */}
+        <div className="catalogue-heading">
+          <h1 className="page-title">Watchlist</h1>
+          {watchlistWorks && (
+            <span className="title-count">{watchlistWorks.length} titles</span>
+          )}
+          <a className="folder-action" href="#downloads">
+            <Download size={15} />
+            Downloads
+          </a>
           <button
             onClick={() => setIsImportModalOpen(true)}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-shelf-card hover:bg-slate-800 text-slate-200 border border-shelf-border text-xs font-medium transition shrink-0"
+            className="folder-action !ml-0"
           >
-            <RefreshCw className="w-3.5 h-3.5 text-emerald-400" />
-            <span> Import from Letterboxd </span>
+            <RefreshCw size={16} /> Import from Letterboxd
           </button>
         </div>
 
@@ -122,7 +119,7 @@ export const WatchlistDownloadsPage: React.FC = () => {
             <div className="p-8 text-center bg-shelf-card border border-shelf-border rounded-xl space-y-2">
               <p className="text-slate-300 text-xs font-bold">
                 {" "}
-                Your next great watch is waiting{" "}
+                Your watchlist is empty{" "}
               </p>
               <p className="text-slate-500 text-[11px]">
                 {" "}
@@ -134,7 +131,7 @@ export const WatchlistDownloadsPage: React.FC = () => {
 
         {/* Watchlist Grid */}
         {!isLoadingWatchlist && watchlistWorks && watchlistWorks.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-4">
+          <div className="poster-wall">
             {watchlistWorks.map((item) => {
               const workId = item.work_id;
               const displayTitle = item.title;
@@ -142,51 +139,28 @@ export const WatchlistDownloadsPage: React.FC = () => {
               const posterPath = item.poster_path;
 
               return (
-                <div
-                  key={workId}
-                  className="bg-shelf-card border border-shelf-border rounded-xl overflow-hidden flex flex-col justify-between shadow-md hover:border-shelf-amber/50 transition"
-                >
-                  <Link
-                    to={`/works/${workId}`}
-                    className="relative aspect-[2/3] bg-slate-900 block overflow-hidden"
-                  >
-                    <img
-                      src={getTmdbImageUrl(posterPath, "w500")}
-                      alt={displayTitle}
-                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                <article key={workId} className="min-w-0">
+                  <Link to={`/works/${workId}`} className="block">
+                    <FilmPoster
+                      id={workId}
+                      title={displayTitle}
+                      path={posterPath}
+                      year={releaseYear}
                     />
-                    {releaseYear && (
-                      <span className="absolute top-2 right-2 px-2 py-0.5 rounded bg-black/80 text-shelf-amber font-mono text-[10px] font-bold border border-white/10">
-                        {releaseYear}
-                      </span>
-                    )}
+                    <h2 className="watch-title pt-2">{displayTitle}</h2>
                   </Link>
-
-                  <div className="p-3 space-y-2.5">
-                    <div>
-                      <h3 className="font-bold text-xs text-white line-clamp-1">
-                        {displayTitle}
-                      </h3>
-                    </div>
-
-                    <div className="flex gap-1.5">
-                      <Link
-                        to={`/works/${workId}`}
-                        className="flex-1 py-1.5 rounded-lg bg-shelf-amber hover:bg-shelf-amberHover text-black font-bold text-xs flex items-center justify-center gap-1.5 transition"
-                      >
-                        <ArrowDownCircle className="w-3.5 h-3.5" />
-                        <span> View film </span>
-                      </Link>
-                      <button
-                        onClick={() => toggleWatchlist(workId, false)}
-                        title="Remove from watchlist"
-                        className="p-1.5 rounded-lg bg-shelf-bg hover:bg-red-950/40 text-slate-400 hover:text-red-400 border border-shelf-border transition"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                  <div className="flex items-center justify-between text-xs text-slate-400">
+                    <span>{releaseYear}</span>
+                    <button
+                      onClick={() => toggleWatchlist(workId, false)}
+                      className="p-2 hover:text-red-300"
+                      aria-label={`Remove ${displayTitle} from watchlist`}
+                      title="Remove from watchlist"
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>
@@ -194,19 +168,12 @@ export const WatchlistDownloadsPage: React.FC = () => {
       </section>
 
       {/* Bottom Section: Clean 4-Column Aria2 Download Queue */}
-      <section className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-shelf-card border border-shelf-border p-4 rounded-xl">
+      <section ref={downloadsSection} id="downloads" className="space-y-4">
+        <div className="catalogue-heading justify-between">
           <div className="flex items-center gap-2.5">
             <Download className="w-5 h-5 text-shelf-amber" />
             <div>
-              <h2 className="text-base font-bold text-white">
-                {" "}
-                Download queue{" "}
-              </h2>
-              <p className="text-xs text-slate-400">
-                {" "}
-                Live progress for your queued and active downloads.{" "}
-              </p>
+              <h2 className="page-title"> Download queue </h2>
             </div>
           </div>
 

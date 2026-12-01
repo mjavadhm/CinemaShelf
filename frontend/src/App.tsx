@@ -30,7 +30,7 @@ export default function App() {
                 <AppLayout searchQuery={searchQuery} setSearchQuery={setSearchQuery} />
               }
             >
-              <Route path="/" element={<LibraryPage searchQuery={searchQuery} />} />
+              <Route path="/" element={<LibraryPage searchQuery={searchQuery} clearSearch={() => setSearchQuery('')} />} />
               <Route path="/works/:id" element={<MovieDetailsPage />} />
               <Route path="/people/:id" element={<PersonDetailsPage />} />
               <Route path="/watchlist" element={<WatchlistDownloadsPage />} />

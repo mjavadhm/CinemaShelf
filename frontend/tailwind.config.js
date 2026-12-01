@@ -4,16 +4,16 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
-        mono: ["JetBrains Mono", "monospace"],
+        sans: ["DM Sans Variable", "system-ui", "sans-serif"],
+        mono: ["ui-monospace", "monospace"],
       },
       colors: {
         shelf: {
-          bg: "#0b0d11",
-          card: "#12151b",
-          border: "#262c37",
-          amber: "#e8b96c",
-          amberHover: "#f4cb89",
+          bg: "#191923",
+          card: "#242432",
+          border: "#434353",
+          amber: "#d2c3f1",
+          amberHover: "#e2d6f7",
           emerald: "#10b981",
           danger: "#ef4444",
         },

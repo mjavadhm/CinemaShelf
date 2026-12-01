@@ -1,0 +1,16 @@
+# Film catalogue redesign walkthrough
+
+The new masthead keeps the library, watchlist, search and add-film action in one row on wide screens. The tools drawer contains the drive list, download status, library management, insights and model settings. An offline drive marks the tools button and its count is available in the accessible name.
+
+The library programme takes up to three rated works from the first page of the default personal-rating sort. Its arrows advance only on request. The active work uses the existing local work-details query to obtain its backdrop. A missing or failed backdrop falls back to the poster, then to the title initials. Library and watchlist posters have a local typeset sleeve for missing artwork. Film artwork still uses its existing source. Both type families ship with the frontend.
+
+The filter rail shares the existing selects and query parameters. On phones it expands in place above the two-column shelf. Changing filters or searching puts results first. Quality and connected-drive filters operate on the current page. Watchlist import and film and person details use the shared navigation and typography.
+
+## Verification
+
+- Built with TypeScript and Vite. Main JavaScript is 521.05 kB minified, 154.44 kB gzip. Vite reports its existing chunk-size advisory.
+- Nine frontend API integration and metadata service tests passed against isolated test data.
+- Checked the running service with its 330-title library. The default highlighted Perfect Blue at 10/10. Advanced to Submarino and followed the film-details link.
+- Selected Animation, checked the active filter, reset it, reversed the sort and restored highest first.
+- Opened the Letterboxd dialog from Watchlist. Dismissed it without starting an import.
+- At a 390 by 844 viewport, opened and closed the filters and storage drawer, verified keyboard focus returned to the tools button, searched for an absent title, and used Show all films to restore the catalogue.

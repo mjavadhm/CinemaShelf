@@ -369,7 +369,7 @@ export interface DirectoryBrowseResponse {
  */
 export function getTmdbImageUrl(
   path?: string | null,
-  size: 'w185' | 'w300' | 'w500' | 'original' = 'w500'
+  size: 'w185' | 'w300' | 'w500' | 'w780' | 'original' = 'w500'
 ): string {
   if (!path) {
     return 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500&auto=format&fit=crop&q=80';

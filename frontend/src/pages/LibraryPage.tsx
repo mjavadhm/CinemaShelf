@@ -1,3 +1,5 @@
+import { FilmProgramme } from "../components/FilmProgramme";
+import { FilmPoster } from "../components/FilmPoster";
 import { SelectField } from "../components/ui/SelectField";
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
@@ -16,13 +18,12 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
-  Clock,
   RotateCcw,
   Bookmark,
 } from "lucide-react";
 import { useLibraryItems } from "../hooks/useLibraryItems";
 import { useLibraries } from "../hooks/useLibraries";
-import { getTmdbImageUrl, LibraryItem } from "../types/api";
+import { LibraryItem } from "../types/api";
 import { AddWorkModal } from "../components/AddWorkModal";
 import { ManageLibrariesModal } from "../components/ManageLibrariesModal";
 
@@ -71,9 +72,10 @@ function isItemOnline(item: LibraryItem): boolean {
   return files.some((f) => f.is_online);
 }
 
-export const LibraryPage: React.FC<{ searchQuery: string }> = ({
-  searchQuery,
-}) => {
+export const LibraryPage: React.FC<{
+  searchQuery: string;
+  clearSearch: () => void;
+}> = ({ searchQuery, clearSearch }) => {
   const [selectedLibraryId, setSelectedLibraryId] = useState<number | null>(
     null,
   );
@@ -90,6 +92,7 @@ export const LibraryPage: React.FC<{ searchQuery: string }> = ({
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(48);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isManageLibrariesOpen, setIsManageLibrariesOpen] = useState(false);
 
@@ -117,9 +120,9 @@ export const LibraryPage: React.FC<{ searchQuery: string }> = ({
     allGenres,
     totalCount,
     totalPages,
-    currentPage,
     isLoading,
     isFetching,
+    isPlaceholderData,
     isError,
     error,
   } = useLibraryItems({
@@ -245,595 +248,533 @@ export const LibraryPage: React.FC<{ searchQuery: string }> = ({
           ? "Highest first"
           : "Lowest first";
 
+  const programmeFilms =
+    page === 1 && !searchQuery.trim() && !hasActiveFilters && !isPlaceholderData
+      ? items
+          .slice(0, 3)
+          .filter((item) => item.personal_record?.user_rating != null)
+      : [];
+
   return (
-    <div className="space-y-6">
-      <div className="collection-heading flex flex-col sm:flex-row sm:items-end justify-between gap-5 pt-2 pb-2">
-        <div>
-          <p className="text-[10px] font-semibold tracking-[0.24em] uppercase text-shelf-amber mb-3">
-            Curated by you
-          </p>
-          <div className="flex items-center gap-3">
-            <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-white">
-              The collection<span className="text-shelf-amber">.</span>
-            </h2>
-            <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-400 tabular-nums">
-              {totalCount}
-            </span>
-          </div>
-          <p className="text-sm text-slate-500 mt-3">
-            Your films, your ratings, your next great watch.
-          </p>
-        </div>
+    <div className="catalogue">
+      {programmeFilms.length > 0 && <FilmProgramme films={programmeFilms} />}
+      <div className="catalogue-heading">
+        <h1 className="page-title">Film library</h1>
+        {!isLoading && !isError && (
+          <span className="title-count">{totalCount} titles</span>
+        )}
         <button
+          className="folder-action"
           onClick={() => setIsManageLibrariesOpen(true)}
-          className="button-secondary self-start sm:self-auto"
         >
-          <FolderOpen className="w-4 h-4 text-shelf-amber" />
-          Folders & scans
+          <FolderOpen size={16} /> Folders &amp; scans
         </button>
       </div>
-
-      <section className="filter-panel" aria-label="Collection filters">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg border border-shelf-amber/15 bg-shelf-amber/[0.07] flex items-center justify-center">
-              <Filter className="w-4 h-4 text-shelf-amber" />
-            </div>
-            <h3 className="text-sm font-semibold">Refine your collection</h3>
-            {activeFilters.length > 0 && (
-              <span className="text-[10px] text-shelf-amber bg-shelf-amber/10 rounded-md px-1.5 py-0.5">
-                {activeFilters.length} active
-              </span>
+      <div className="catalogue-layout">
+        <aside className="filter-rail" aria-label="Collection filters">
+          <div className="rail-heading">
+            <h2>
+              <Filter size={16} />
+              Filters
+            </h2>
+            <button
+              type="button"
+              className="filter-disclosure"
+              aria-expanded={filtersOpen}
+              aria-controls="filter-fields"
+              onClick={() => setFiltersOpen(!filtersOpen)}
+            >
+              <Filter size={16} />
+              Filters{activeFilters.length > 0 && ` (${activeFilters.length})`}
+              {filtersOpen ? <X size={15} /> : <Plus size={15} />}
+            </button>
+            {hasActiveFilters && (
+              <button className="reset-filters" onClick={handleResetFilters}>
+                <RotateCcw size={12} /> Reset
+              </button>
             )}
           </div>
-          <button
-            type="button"
-            onClick={handleResetFilters}
-            disabled={!hasActiveFilters}
-            className="text-xs flex items-center gap-1.5 text-slate-400 hover:text-white disabled:opacity-30 disabled:cursor-default transition"
+          <div
+            id="filter-fields"
+            className={`rail-fields ${filtersOpen ? "rail-fields-open" : ""}`}
           >
-            <RotateCcw className="w-3.5 h-3.5" />
-            Reset
-          </button>
-        </div>
-        <div className="grid grid-cols-1 min-[480px]:grid-cols-2 xl:grid-cols-4 gap-4">
-          <label className="filter-field" htmlFor="library-filter">
-            <span>Library</span>
-            <SelectField
-              id="library-filter"
-              value={
-                selectedLibraryId === null ? "ALL" : String(selectedLibraryId)
-              }
-              onValueChange={(value) =>
-                setSelectedLibraryId(value === "ALL" ? null : Number(value))
-              }
-              active={selectedLibraryId !== null}
-              options={[
-                { value: "ALL", label: "All libraries" },
-                ...libraries.map((lib) => ({
-                  value: String(lib.id),
-                  label: lib.name,
-                })),
-              ]}
-            />
-          </label>
-          <label className="filter-field" htmlFor="genre-filter">
-            <span>Genre</span>
-            <SelectField
-              id="genre-filter"
-              value={selectedGenre}
-              onValueChange={setSelectedGenre}
-              active={selectedGenre !== "ALL"}
-              options={[
-                { value: "ALL", label: "All genres" },
-                ...allGenres.map((genre) => ({ value: genre, label: genre })),
-              ]}
-            />
-          </label>
-          <label className="filter-field" htmlFor="resolution-filter">
-            <span>
-              Resolution{" "}
-              <span className="text-slate-600 font-normal">/ page</span>
-            </span>
-            <SelectField
-              id="resolution-filter"
-              value={resolutionFilter}
-              onValueChange={setResolutionFilter}
-              active={resolutionFilter !== "ALL"}
-              options={[
-                { value: "ALL", label: "Any resolution" },
-                { value: "4K", label: "4K UHD" },
-                { value: "1080p", label: "1080p Full HD" },
-                { value: "720p", label: "720p HD" },
-              ]}
-            />
-          </label>
-          <label className="filter-field" htmlFor="watchlist-filter">
-            <span>Watchlist</span>
-            <SelectField
-              id="watchlist-filter"
-              value={watchlistStatus}
-              onValueChange={(value) =>
-                setWatchlistStatus(value as typeof watchlistStatus)
-              }
-              active={watchlistStatus !== "ALL"}
-              options={[
-                { value: "ALL", label: "Any watchlist status" },
-                { value: "IN_WATCHLIST", label: "In my watchlist" },
-                { value: "NOT_IN_WATCHLIST", label: "Not in watchlist" },
-              ]}
-            />
-          </label>
-        </div>
-        <div className="mt-5 pt-4 border-t border-white/[0.06] flex flex-wrap items-center gap-4">
-          <div className="flex items-center gap-3 flex-wrap">
-            <span className="text-[11px] text-slate-500">Watch status</span>
-            <div
-              className="segmented-control"
-              role="group"
-              aria-label="Watch status"
-            >
-              {(["ALL", "WATCHED", "UNWATCHED"] as const).map((status) => (
-                <button
-                  type="button"
-                  key={status}
-                  aria-pressed={watchStatus === status}
-                  onClick={() => setWatchStatus(status)}
-                  className={watchStatus === status ? "segment-active" : ""}
-                >
-                  {status === "ALL"
-                    ? "All films"
-                    : status === "WATCHED"
-                      ? "Watched"
-                      : "Unwatched"}
-                </button>
-              ))}
-            </div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={onlineOnly}
-            aria-label="Connected drives only on this page"
-            onClick={() => setOnlineOnly(!onlineOnly)}
-            className={`availability-control availability-inline ${onlineOnly ? "availability-control-active" : ""}`}
-          >
-            <HardDrive className="w-4 h-4 shrink-0" />
-            <span id="availability-description" className="flex-1 text-left">
-              Connected only
-            </span>
-            <span
-              className={`switch-track ${onlineOnly ? "switch-track-on" : ""}`}
-            >
-              <span />
-            </span>
-          </button>
-          <div className="flex items-center gap-2 flex-wrap ml-auto">
-            <label
-              htmlFor="sort-by"
-              className="text-[11px] text-slate-500 mr-1"
-            >
-              Sort by
-            </label>
-            <div className="relative">
+            <label className="filter-field" htmlFor="library-filter">
+              <span>Library</span>
               <SelectField
-                id="sort-by"
-                value={sortBy}
-                onValueChange={handleSortChange}
-                active
-                compact
-                icon={<Star size={14} />}
+                id="library-filter"
+                value={
+                  selectedLibraryId === null ? "ALL" : String(selectedLibraryId)
+                }
+                onValueChange={(value) =>
+                  setSelectedLibraryId(value === "ALL" ? null : Number(value))
+                }
+                active={selectedLibraryId !== null}
                 options={[
-                  { value: "user_rating", label: "My rating" },
-                  { value: "added_at", label: "Date added" },
-                  { value: "imdb_rating", label: "IMDb rating" },
-                  { value: "tmdb_rating", label: "TMDB rating" },
-                  { value: "release_year", label: "Release year" },
-                  { value: "runtime", label: "Runtime" },
-                  { value: "title", label: "Title" },
+                  { value: "ALL", label: "All libraries" },
+                  ...libraries.map((lib) => ({
+                    value: String(lib.id),
+                    label: lib.name,
+                  })),
                 ]}
               />
+            </label>
+            <label className="filter-field" htmlFor="genre-filter">
+              <span>Genre</span>
+              <SelectField
+                id="genre-filter"
+                value={selectedGenre}
+                onValueChange={setSelectedGenre}
+                active={selectedGenre !== "ALL"}
+                options={[
+                  { value: "ALL", label: "All genres" },
+                  ...allGenres.map((genre) => ({ value: genre, label: genre })),
+                ]}
+              />
+            </label>
+            <label className="filter-field" htmlFor="resolution-filter">
+              <span>
+                Resolution{" "}
+                <span className="text-slate-600 font-normal">/ page</span>
+              </span>
+              <SelectField
+                id="resolution-filter"
+                value={resolutionFilter}
+                onValueChange={setResolutionFilter}
+                active={resolutionFilter !== "ALL"}
+                options={[
+                  { value: "ALL", label: "Any resolution" },
+                  { value: "4K", label: "4K UHD" },
+                  { value: "1080p", label: "1080p Full HD" },
+                  { value: "720p", label: "720p HD" },
+                ]}
+              />
+            </label>
+            <label className="filter-field" htmlFor="watchlist-filter">
+              <span>Watchlist</span>
+              <SelectField
+                id="watchlist-filter"
+                value={watchlistStatus}
+                onValueChange={(value) =>
+                  setWatchlistStatus(value as typeof watchlistStatus)
+                }
+                active={watchlistStatus !== "ALL"}
+                options={[
+                  { value: "ALL", label: "Any watchlist status" },
+                  { value: "IN_WATCHLIST", label: "In my watchlist" },
+                  { value: "NOT_IN_WATCHLIST", label: "Not in watchlist" },
+                ]}
+              />
+            </label>
+
+            <div className="flex items-center gap-3 flex-wrap">
+              <span className="text-[11px] text-slate-500">Watch status</span>
+              <div
+                className="segmented-control"
+                role="group"
+                aria-label="Watch status"
+              >
+                {(["ALL", "WATCHED", "UNWATCHED"] as const).map((status) => (
+                  <button
+                    type="button"
+                    key={status}
+                    aria-pressed={watchStatus === status}
+                    onClick={() => setWatchStatus(status)}
+                    className={watchStatus === status ? "segment-active" : ""}
+                  >
+                    {status === "ALL"
+                      ? "All films"
+                      : status === "WATCHED"
+                        ? "Watched"
+                        : "Unwatched"}
+                  </button>
+                ))}
+              </div>
             </div>
             <button
               type="button"
-              onClick={toggleSortOrder}
-              className="sort-direction"
-              title="Reverse sort order"
-              aria-label={`Sort order: ${sortDirectionLabel}. Reverse sort order.`}
+              role="switch"
+              aria-checked={onlineOnly}
+              aria-label="Connected drives only on this page"
+              onClick={() => setOnlineOnly(!onlineOnly)}
+              className={`availability-control availability-inline ${onlineOnly ? "availability-control-active" : ""}`}
             >
-              {sortOrder === "desc" ? (
-                <ArrowDown className="w-3.5 h-3.5" />
-              ) : (
-                <ArrowUp className="w-3.5 h-3.5" />
-              )}
-              <span>{sortDirectionLabel}</span>
+              <HardDrive className="w-4 h-4 shrink-0" />
+              <span id="availability-description" className="flex-1 text-left">
+                Connected on this page
+              </span>
+              <span
+                className={`switch-track ${onlineOnly ? "switch-track-on" : ""}`}
+              >
+                <span />
+              </span>
             </button>
           </div>
-        </div>
-        {activeFilters.length > 0 && (
-          <div
-            className="flex flex-wrap gap-2 pt-4 mt-4 border-t border-white/[0.06]"
-            aria-label="Active filters"
-          >
-            {activeFilters.map((filter) => (
-              <button
-                key={filter.key}
-                type="button"
-                onClick={filter.clear}
-                className="filter-chip"
-                aria-label={`Remove ${filter.label} filter`}
-              >
-                {filter.label}
-                <X className="w-3 h-3" />
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
-      <div className="flex items-center justify-between gap-3 text-xs text-slate-500">
-        <span>
-          {isLoading ? (
-            "Loading your collection..."
-          ) : isFetching ? (
-            "Updating results..."
-          ) : (
-            <>
-              <strong className="text-slate-300 font-medium">
-                {items.length}
-              </strong>{" "}
-              films on this page <span className="mx-1 text-slate-700">/</span>{" "}
-              {totalCount} matching titles
-            </>
-          )}
-        </span>
-        <label
-          className="flex items-center gap-2 shrink-0 whitespace-nowrap"
-          htmlFor="page-size"
-        >
-          Per page
-          <SelectField
-            id="page-size"
-            className="ui-page-size"
-            label="Films per page"
-            value={String(pageSize)}
-            onValueChange={(value) => setPageSize(Number(value))}
-            compact
-            options={[24, 48, 96].map((size) => ({
-              value: String(size),
-              label: String(size),
-            }))}
-          />
-        </label>
-      </div>
-
-      {/* Loading Skeleton */}
-      {isLoading && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-4 sm:gap-5">
-          {Array.from({ length: 10 }).map((_, i) => (
+          {activeFilters.length > 0 && (
             <div
-              key={i}
-              className="bg-shelf-card border border-shelf-border rounded-xl overflow-hidden animate-pulse flex flex-col"
+              className="flex flex-wrap gap-2 pt-4 mt-4 border-t border-white/[0.06]"
+              aria-label="Active filters"
             >
-              <div className="aspect-[2/3] bg-slate-800" />
-              <div className="p-3.5 space-y-2">
-                <div className="h-4 bg-slate-800 rounded w-3/4" />
-                <div className="h-3 bg-slate-800/60 rounded w-1/2" />
-                <div className="h-3 bg-slate-800/40 rounded w-1/3" />
+              {activeFilters.map((filter) => (
+                <button
+                  key={filter.key}
+                  type="button"
+                  onClick={filter.clear}
+                  className="filter-chip"
+                  aria-label={`Remove ${filter.label} filter`}
+                >
+                  {filter.label}
+                  <X className="w-3 h-3" />
+                </button>
+              ))}
+            </div>
+          )}
+        </aside>
+        <section className="catalogue-results" aria-label="Film results">
+          <div className="results-toolbar">
+            <div className="sort-tools">
+              <label
+                htmlFor="sort-by"
+                className="text-[11px] text-slate-500 mr-1"
+              >
+                Sort by
+              </label>
+              <div className="relative">
+                <SelectField
+                  id="sort-by"
+                  value={sortBy}
+                  onValueChange={handleSortChange}
+                  active
+                  compact
+                  icon={<Star size={14} />}
+                  options={[
+                    { value: "user_rating", label: "My rating" },
+                    { value: "added_at", label: "Date added" },
+                    { value: "imdb_rating", label: "IMDb rating" },
+                    { value: "tmdb_rating", label: "TMDB rating" },
+                    { value: "release_year", label: "Release year" },
+                    { value: "runtime", label: "Runtime" },
+                    { value: "title", label: "Title" },
+                  ]}
+                />
               </div>
+              <button
+                type="button"
+                onClick={toggleSortOrder}
+                className="sort-direction"
+                title="Reverse sort order"
+                aria-label={`Sort order: ${sortDirectionLabel}. Reverse sort order.`}
+              >
+                {sortOrder === "desc" ? (
+                  <ArrowDown className="w-3.5 h-3.5" />
+                ) : (
+                  <ArrowUp className="w-3.5 h-3.5" />
+                )}
+                <span>{sortDirectionLabel}</span>
+              </button>
             </div>
-          ))}
-        </div>
-      )}
 
-      {/* Error State */}
-      {isError && (
-        <div className="p-8 text-center bg-red-500/10 border border-red-500/30 rounded-2xl space-y-2">
-          <p className="text-red-400 text-sm font-bold">
-            {" "}
-            Unable to load your library{" "}
-          </p>
-          <p className="text-slate-400 text-xs">
-            {(error as any)?.message || "The server is not responding."}
-          </p>
-        </div>
-      )}
+            <span className="result-status" role="status">
+              {isLoading
+                ? "Loading films…"
+                : isFetching
+                  ? "Updating…"
+                  : `${items.length} on this page`}
+            </span>
+            <label
+              className="flex items-center gap-2 shrink-0 whitespace-nowrap"
+              htmlFor="page-size"
+            >
+              Per page
+              <SelectField
+                id="page-size"
+                className="ui-page-size"
+                label="Films per page"
+                value={String(pageSize)}
+                onValueChange={(value) => setPageSize(Number(value))}
+                compact
+                options={[24, 48, 96].map((size) => ({
+                  value: String(size),
+                  label: String(size),
+                }))}
+              />
+            </label>
+          </div>
 
-      {/* Empty State: Completely Empty Library */}
-      {!isLoading &&
-        !isError &&
-        allItems.length === 0 &&
-        !hasActiveFilters &&
-        !searchQuery.trim() && (
-          <div className="p-12 text-center bg-shelf-card border border-shelf-border rounded-2xl space-y-4 max-w-lg mx-auto">
-            <div className="w-16 h-16 rounded-2xl bg-shelf-amber/15 text-shelf-amber mx-auto flex items-center justify-center">
-              <Film className="w-8 h-8" />
+          {/* Loading Skeleton */}
+          {isLoading && (
+            <div className="poster-wall">
+              {Array.from({ length: 10 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="bg-shelf-card border border-shelf-border rounded-xl overflow-hidden animate-pulse flex flex-col"
+                >
+                  <div className="aspect-[2/3] bg-slate-800" />
+                  <div className="p-3.5 space-y-2">
+                    <div className="h-4 bg-slate-800 rounded w-3/4" />
+                    <div className="h-3 bg-slate-800/60 rounded w-1/2" />
+                    <div className="h-3 bg-slate-800/40 rounded w-1/3" />
+                  </div>
+                </div>
+              ))}
             </div>
-            <div>
-              <h3 className="text-base font-bold text-white">
+          )}
+
+          {/* Error State */}
+          {isError && (
+            <div className="p-8 text-center bg-red-500/10 border border-red-500/30 rounded-2xl space-y-2">
+              <p className="text-red-400 text-sm font-bold">
                 {" "}
-                Your collection starts here{" "}
-              </h3>
-              <p className="text-xs text-slate-400 mt-1">
-                {" "}
-                Connect a folder to scan your archive, or find a title on
-                TMDB.{" "}
+                Unable to load your library{" "}
+              </p>
+              <p className="text-slate-400 text-xs">
+                {(error as any)?.message || "The server is not responding."}
               </p>
             </div>
-            <div className="flex flex-wrap justify-center gap-3 pt-2">
-              <button
-                onClick={() => setIsManageLibrariesOpen(true)}
-                className="px-4 py-2 rounded-lg bg-shelf-amber hover:bg-shelf-amberHover text-black font-bold text-xs flex items-center gap-1.5 shadow-md shadow-shelf-amber/10 transition"
-              >
-                <FolderOpen className="w-4 h-4" />
-                <span> Connect a folder </span>
-              </button>
-              <button
-                onClick={() => setIsAddModalOpen(true)}
-                className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-medium text-xs flex items-center gap-1.5 border border-shelf-border transition"
-              >
-                <Plus className="w-4 h-4" />
-                <span> Find a film </span>
-              </button>
-              <Link
-                to="/watchlist"
-                className="px-4 py-2 rounded-lg bg-shelf-bg border border-shelf-border text-slate-300 hover:text-white text-xs flex items-center gap-1.5 transition"
-              >
-                <BookmarkCheck className="w-4 h-4" />
-                <span> Letterboxd & downloads </span>
-              </Link>
-            </div>
-          </div>
-        )}
+          )}
 
-      {/* Empty State: Filter Matched Nothing */}
-      {!isLoading &&
-        !isError &&
-        (allItems.length > 0 ||
-          hasActiveFilters ||
-          Boolean(searchQuery.trim())) &&
-        items.length === 0 && (
-          <div className="p-12 text-center bg-shelf-card border border-shelf-border rounded-2xl space-y-3">
-            <p className="text-sm text-slate-300 font-bold">
-              {" "}
-              No films match these filters{" "}
-            </p>
-            <button
-              onClick={handleResetFilters}
-              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 transition"
-            >
-              {" "}
-              Reset filters and show all films{" "}
-            </button>
-          </div>
-        )}
-
-      {/* Movie Cards Grid */}
-      {!isLoading && items.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-4 sm:gap-5">
-          {items.map((item) => {
-            const movie = item.work;
-            const bestRes = getBestResolution(item);
-            const isOnline = isItemOnline(item);
-            const pr = item.personal_record;
-            const userRating = pr?.user_rating;
-            const isWatched =
-              pr?.watch_status === "COMPLETED" ||
-              pr?.watch_status === "WATCHING" ||
-              (pr?.watch_count || 0) > 0 ||
-              userRating != null;
-            const inWatchlist = Boolean(pr?.in_watchlist);
-
-            return (
-              <Link
-                to={`/works/${movie.id}`}
-                key={item.id}
-                className="movie-card group"
-              >
-                {/* Poster Container */}
-                <div className="relative aspect-[2/3] bg-slate-900 overflow-hidden">
-                  <img
-                    src={getTmdbImageUrl(movie.poster_path, "w500")}
-                    alt={movie.title}
-                    loading="lazy"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-
-                  {/* Top-Right Badges (Resolution & Watchlist) */}
-                  <div className="absolute top-2 right-2 flex flex-col items-end gap-1.5 z-10">
-                    <span className="px-2 py-0.5 rounded-md bg-black/80 backdrop-blur-md text-shelf-amber font-mono text-[11px] font-bold border border-white/10 shadow-sm">
-                      {bestRes}
-                    </span>
-                    {inWatchlist && (
-                      <span
-                        className="px-2 py-0.5 rounded-md bg-purple-950/85 backdrop-blur-md text-purple-300 border border-purple-500/40 text-[10px] font-medium flex items-center gap-1 shadow-sm"
-                        title="In your watchlist"
-                      >
-                        <Bookmark className="w-2.5 h-2.5 fill-purple-400" />
-                        <span> Watchlist </span>
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Top-Left Badges (Drive status & Watched) */}
-                  <div className="absolute top-2 left-2 flex flex-col items-start gap-1.5 z-10">
-                    <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-medium backdrop-blur-md flex items-center gap-1 border shadow-sm ${
-                        isOnline
-                          ? "bg-emerald-950/85 text-emerald-300 border-emerald-500/30"
-                          : "bg-slate-950/85 text-slate-400 border-white/10"
-                      }`}
-                    >
-                      <HardDrive className="w-3 h-3" />
-                      <span>
-                        {isOnline
-                          ? "Available"
-                          : item.media_files?.length
-                            ? "Offline"
-                            : "No local file"}
-                      </span>
-                    </span>
-
-                    {isWatched && (
-                      <span
-                        className="px-2 py-0.5 rounded-md bg-emerald-950/85 backdrop-blur-md text-emerald-300 border border-emerald-500/40 text-[10px] font-medium flex items-center gap-1 shadow-sm"
-                        title="Watched"
-                      >
-                        <Check className="w-2.5 h-2.5" />
-                        <span> Watched </span>
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Gradient Overlay for bottom text legibility */}
-                  <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/95 via-black/50 to-transparent pointer-events-none" />
-
-                  {/* Bottom details on poster */}
-                  <div className="absolute bottom-2.5 inset-x-2.5 flex items-center justify-between text-xs text-white z-10">
-                    <div className="flex items-center gap-1.5 font-mono text-[11px] text-slate-300">
-                      <span>{movie.release_year || "—"}</span>
-                      {movie.runtime_minutes ? (
-                        <>
-                          <span className="text-slate-500">•</span>
-                          <span className="flex items-center gap-0.5 text-slate-300">
-                            <Clock className="w-2.5 h-2.5 text-slate-400" />
-                            {movie.runtime_minutes} min{" "}
-                          </span>
-                        </>
-                      ) : null}
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      {userRating != null ? (
-                        <span
-                          className="flex items-center gap-1 bg-amber-500/25 border border-amber-400/50 px-1.5 py-0.5 rounded font-mono text-amber-300 text-xs font-bold"
-                          title={`My rating: ${userRating} / 10`}
-                        >
-                          <span className="text-[8px] tracking-wider">YOU</span>
-                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                          <span>{userRating}</span>
-                        </span>
-                      ) : movie.imdb_rating ? (
-                        <span
-                          className="flex items-center gap-1 bg-black/70 border border-white/10 px-1.5 py-0.5 rounded font-mono text-amber-400 text-xs"
-                          title="IMDb rating"
-                        >
-                          <span className="text-[8px]">IMDb</span>
-                          <Star className="w-3 h-3 fill-amber-400" />
-                          <span>{movie.imdb_rating}</span>
-                        </span>
-                      ) : movie.tmdb_rating ? (
-                        <span
-                          className="flex items-center gap-1 bg-black/70 border border-white/10 px-1.5 py-0.5 rounded font-mono text-emerald-400 text-xs"
-                          title="TMDB rating"
-                        >
-                          <span className="text-[8px]">TMDB</span>
-                          <Star className="w-3 h-3 fill-emerald-400" />
-                          <span>{movie.tmdb_rating.toFixed(1)}</span>
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
+          {/* Empty State: Completely Empty Library */}
+          {!isLoading &&
+            !isError &&
+            allItems.length === 0 &&
+            !hasActiveFilters &&
+            !searchQuery.trim() && (
+              <div className="p-12 text-center bg-shelf-card border border-shelf-border rounded-2xl space-y-4 max-w-lg mx-auto">
+                <div className="w-16 h-16 rounded-2xl bg-shelf-amber/15 text-shelf-amber mx-auto flex items-center justify-center">
+                  <Film className="w-8 h-8" />
                 </div>
-
-                {/* Card Meta Content */}
-                <div className="p-3.5 flex-1 flex flex-col justify-between space-y-2">
-                  <div>
-                    <h3 className="font-bold text-sm text-white group-hover:text-shelf-amber transition line-clamp-1">
-                      {movie.title}
-                    </h3>
-                    {movie.original_title &&
-                      movie.original_title !== movie.title && (
-                        <p
-                          className="text-xs text-slate-400 font-mono line-clamp-1 mt-0.5"
-                          dir="ltr"
-                        >
-                          {movie.original_title}
-                        </p>
-                      )}
-                  </div>
-
-                  {/* Genres */}
-                  <div className="flex flex-wrap gap-1 pt-1">
-                    {(movie.genres || []).slice(0, 2).map((g) => (
-                      <span
-                        key={g.id}
-                        className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800/80 text-slate-400"
-                      >
-                        {g.name}
-                      </span>
-                    ))}
-                  </div>
+                <div>
+                  <h3 className="text-base font-bold text-white">
+                    {" "}
+                    Your collection starts here{" "}
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-1">
+                    {" "}
+                    Connect a folder to scan your archive, or find a title on
+                    TMDB.{" "}
+                  </p>
                 </div>
-              </Link>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Pagination Bar */}
-      {totalPages > 1 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 bg-shelf-card border border-shelf-border rounded-xl">
-          <div className="text-xs text-slate-400">
-            {" "}
-            Page <span className="text-white font-bold">{page}</span> of{" "}
-            <span className="text-white font-bold">{totalPages}</span> (showing{" "}
-            {(page - 1) * pageSize + 1} to{" "}
-            {Math.min(page * pageSize, totalCount)} of {totalCount} titles){" "}
-          </div>
-
-          <div className="flex items-center gap-1.5" dir="ltr">
-            <button
-              onClick={() => {
-                setPage((p) => Math.max(1, p - 1));
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
-              disabled={page <= 1}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-shelf-border bg-slate-800 text-xs text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-700 transition"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-              <span> Previous </span>
-            </button>
-
-            {getPageRange(page, totalPages).map((p, idx) =>
-              p === -1 ? (
-                <span
-                  key={`dots-${idx}`}
-                  className="px-1.5 text-slate-500 text-xs font-mono"
-                >
-                  ...
-                </span>
-              ) : (
-                <button
-                  key={p}
-                  onClick={() => {
-                    setPage(p);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                  className={`min-w-[32px] h-8 rounded-lg text-xs font-bold transition border ${
-                    page === p
-                      ? "bg-shelf-amber text-black border-shelf-amber shadow-sm"
-                      : "bg-slate-900/60 text-slate-300 border-shelf-border hover:bg-slate-800"
-                  }`}
-                >
-                  {p}
-                </button>
-              ),
+                <div className="flex flex-wrap justify-center gap-3 pt-2">
+                  <button
+                    onClick={() => setIsManageLibrariesOpen(true)}
+                    className="px-4 py-2 rounded-lg bg-shelf-amber hover:bg-shelf-amberHover text-black font-bold text-xs flex items-center gap-1.5 shadow-md shadow-shelf-amber/10 transition"
+                  >
+                    <FolderOpen className="w-4 h-4" />
+                    <span> Connect a folder </span>
+                  </button>
+                  <button
+                    onClick={() => setIsAddModalOpen(true)}
+                    className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-medium text-xs flex items-center gap-1.5 border border-shelf-border transition"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span> Find a film </span>
+                  </button>
+                  <Link
+                    to="/watchlist"
+                    className="px-4 py-2 rounded-lg bg-shelf-bg border border-shelf-border text-slate-300 hover:text-white text-xs flex items-center gap-1.5 transition"
+                  >
+                    <BookmarkCheck className="w-4 h-4" />
+                    <span> Letterboxd & downloads </span>
+                  </Link>
+                </div>
+              </div>
             )}
 
-            <button
-              onClick={() => {
-                setPage((p) => Math.min(totalPages, p + 1));
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
-              disabled={page >= totalPages}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-shelf-border bg-slate-800 text-xs text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-700 transition"
-            >
-              <span> Next </span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
+          {/* Empty State: Filter Matched Nothing */}
+          {!isLoading &&
+            !isError &&
+            (allItems.length > 0 ||
+              hasActiveFilters ||
+              Boolean(searchQuery.trim())) &&
+            items.length === 0 && (
+              <div className="p-12 text-center bg-shelf-card border border-shelf-border rounded-2xl space-y-3">
+                <p className="text-sm text-slate-300 font-bold">
+                  {" "}
+                  {searchQuery.trim()
+                    ? "No films match your search"
+                    : "No films match these filters"}{" "}
+                </p>
+                <button
+                  onClick={() => {
+                    handleResetFilters();
+                    clearSearch();
+                  }}
+                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 transition"
+                >
+                  {" "}
+                  Show all films{" "}
+                </button>
+              </div>
+            )}
+
+          {/* Movie Cards Grid */}
+          {!isLoading && items.length > 0 && (
+            <div className="poster-wall">
+              {items.map((item) => {
+                const movie = item.work;
+                const bestRes = getBestResolution(item);
+                const isOnline = isItemOnline(item);
+                const pr = item.personal_record;
+                const userRating = pr?.user_rating;
+                const isWatched =
+                  pr?.watch_status === "COMPLETED" ||
+                  pr?.watch_status === "WATCHED" ||
+                  pr?.watch_status === "WATCHING" ||
+                  (pr?.watch_count || 0) > 0 ||
+                  userRating != null;
+                const inWatchlist = Boolean(pr?.in_watchlist);
+
+                return (
+                  <Link
+                    to={`/works/${movie.id}`}
+                    key={item.id}
+                    className="movie-card group"
+                  >
+                    <FilmPoster
+                      id={movie.id}
+                      title={movie.title}
+                      year={movie.release_year}
+                      path={movie.poster_path}
+                    />
+                    <div className="film-caption">
+                      <div className="film-byline">
+                        <span>
+                          {[
+                            movie.release_year,
+                            movie.runtime_minutes &&
+                              `${movie.runtime_minutes} min`,
+                          ]
+                            .filter(Boolean)
+                            .join(" / ")}
+                        </span>
+                        {userRating != null ? (
+                          <span
+                            className="my-score"
+                            title="My rating out of ten"
+                          >
+                            <Star size={12} fill="currentColor" /> My rating{" "}
+                            {userRating}
+                          </span>
+                        ) : movie.imdb_rating != null ? (
+                          <span>IMDb {movie.imdb_rating}</span>
+                        ) : movie.tmdb_rating != null ? (
+                          <span>TMDB {movie.tmdb_rating.toFixed(1)}</span>
+                        ) : null}
+                      </div>
+                      <h3>{movie.title}</h3>
+                      {movie.original_title &&
+                        movie.original_title.toLocaleLowerCase() !==
+                          movie.title.toLocaleLowerCase() && (
+                          <p className="original-title" dir="auto">
+                            {movie.original_title}
+                          </p>
+                        )}
+                      <p>
+                        {(movie.genres || [])
+                          .slice(0, 2)
+                          .map((genre) => genre.name)
+                          .join(", ")}
+                      </p>
+                      <div className="file-line">
+                        <HardDrive size={12} />
+                        <span>
+                          {item.media_files?.length
+                            ? `${isOnline ? "Available" : "Offline"} / ${bestRes}`
+                            : bestRes === "Wanted"
+                              ? "Wanted / No local file"
+                              : "No local file"}
+                        </span>
+                        {isWatched && (
+                          <span title="Watched">
+                            <Check size={14} />
+                            <span className="sr-only">Watched</span>
+                          </span>
+                        )}
+                        {inWatchlist && (
+                          <span title="In watchlist">
+                            <Bookmark size={13} />
+                            <span className="sr-only">In watchlist</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Pagination Bar */}
+          {totalPages > 1 && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 bg-shelf-card border border-shelf-border rounded-xl">
+              <div className="text-xs text-slate-400">
+                {" "}
+                Page <span className="text-white font-bold">
+                  {page}
+                </span> of{" "}
+                <span className="text-white font-bold">{totalPages}</span>{" "}
+                (showing {(page - 1) * pageSize + 1} to{" "}
+                {Math.min(page * pageSize, totalCount)} of {totalCount}{" "}
+                titles){" "}
+              </div>
+
+              <div
+                className="flex flex-wrap justify-center items-center gap-1.5"
+                dir="ltr"
+              >
+                <button
+                  onClick={() => {
+                    setPage((p) => Math.max(1, p - 1));
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  disabled={page <= 1}
+                  className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-shelf-border bg-slate-800 text-xs text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-700 transition"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span> Previous </span>
+                </button>
+
+                {getPageRange(page, totalPages).map((p, idx) =>
+                  p === -1 ? (
+                    <span
+                      key={`dots-${idx}`}
+                      className="px-1.5 text-slate-500 text-xs font-mono"
+                    >
+                      ...
+                    </span>
+                  ) : (
+                    <button
+                      key={p}
+                      onClick={() => {
+                        setPage(p);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                      className={`min-w-[32px] h-8 rounded-lg text-xs font-bold transition border ${
+                        page === p
+                          ? "bg-shelf-amber text-black border-shelf-amber shadow-sm"
+                          : "bg-slate-900/60 text-slate-300 border-shelf-border hover:bg-slate-800"
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  ),
+                )}
+
+                <button
+                  onClick={() => {
+                    setPage((p) => Math.min(totalPages, p + 1));
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  disabled={page >= totalPages}
+                  className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-shelf-border bg-slate-800 text-xs text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-700 transition"
+                >
+                  <span> Next </span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
 
       {/* Add Work Modal */}
       <AddWorkModal

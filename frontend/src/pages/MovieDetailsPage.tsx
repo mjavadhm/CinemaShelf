@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import {
-  ArrowRight,
+  ArrowLeft,
   Play,
   FolderOpen,
   Copy,
@@ -225,7 +225,7 @@ export const MovieDetailsPage: React.FC = () => {
           to="/"
           className="inline-flex items-center gap-2 text-xs font-medium text-slate-300 hover:text-shelf-amber bg-shelf-card border border-shelf-border px-3.5 py-2 rounded-lg transition"
         >
-          <ArrowRight className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4" />
           <span> Back to library </span>
         </Link>
 
@@ -237,7 +237,7 @@ export const MovieDetailsPage: React.FC = () => {
       </div>
 
       {/* Hero Section */}
-      <div className="bg-shelf-card border border-shelf-border rounded-2xl p-6 flex flex-col md:flex-row gap-7 shadow-xl">
+      <div className="detail-lead flex flex-col md:flex-row gap-7">
         <img
           src={getTmdbImageUrl(work.poster_path, "w500")}
           alt={work.title}
@@ -261,15 +261,9 @@ export const MovieDetailsPage: React.FC = () => {
             </div>
 
             <div>
-              <h1 className="text-2xl md:text-3xl font-extrabold text-white">
-                {work.title}{" "}
-                <span
-                  className="text-slate-400 font-mono text-xl font-normal"
-                  dir="ltr"
-                >
-                  ({work.title})
-                </span>
-              </h1>
+              <h1 className="detail-title">{work.title}</h1>
+              {work.original_title && work.original_title.toLocaleLowerCase() !== work.title.toLocaleLowerCase() &&
+                <p className="text-slate-400 mt-1" dir="auto">{work.original_title}</p>}
               <p className="text-sm text-slate-400 mt-1">
                 {" "}
                 Directed by{" "}
