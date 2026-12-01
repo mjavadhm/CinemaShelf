@@ -28,3 +28,11 @@ The library uses light from the current programme image behind the shelf and on 
 The decorative layer reuses image URLs for tinting. Cross-origin artwork does not require canvas access. Scroll handling is scoped to the mounted still, with at most one update per animation frame.
 
 Confirmed with Perfect Blue on the running frontend that the image loaded at 1280px, the blur reached 16px after scrolling and returned to zero at the top. Checked the mobile layout and the library after returning from the film. The production build and nine frontend API and metadata tests passed.
+
+## Film-specific colour
+
+The detail route samples a small poster thumbnail and picks a hue using chroma-weighted votes from neighbouring hue bins. Fixed lightness steps turn the hue and its strength into the page background, raised surfaces, borders, captions and action colours. Nearly monochrome artwork produces a neutral theme. The backdrop supplies colour if the film has no poster. Offline revisits can read a previously sampled colour from local storage. A failed first read leaves the neutral colours in place.
+
+Only the film detail route installs the palette, including for its header, footer and open dialogs. On leaving the route it removes the document-level variables. The library keeps its separate programme lighting.
+
+Checked Perfect Blue (225°) and American Beauty (30°) in the running browser. Verified different computed header, card and rating colours, a matching cast section after scrolling and restoration of the library header on return. Run the synthetic palette tests with Node 24 and `node --test frontend/tests/posterColour.test.mjs`.

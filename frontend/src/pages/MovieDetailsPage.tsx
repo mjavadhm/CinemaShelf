@@ -20,6 +20,7 @@ import {
 import { FilmBackdrop } from "../components/FilmBackdrop";
 import { RematchModal } from "../components/RematchModal";
 import { useWorkDetails } from "../hooks/useWorkDetails";
+import { usePosterTheme } from "../hooks/usePosterTheme";
 import { usePersonalActions } from "../hooks/usePersonalActions";
 import { usePlaybackLaunch } from "../hooks/usePlaybackLaunch";
 import {
@@ -45,6 +46,8 @@ export const MovieDetailsPage: React.FC = () => {
     error,
     refetchAll,
   } = useWorkDetails(id);
+
+  usePosterTheme(work?.poster_path ?? work?.backdrop_path);
 
   const { rateWork, toggleWatchlist, isRating, isTogglingWatchlist } =
     usePersonalActions(work?.id);
@@ -296,7 +299,7 @@ export const MovieDetailsPage: React.FC = () => {
               {/* TMDB */}
               <div className="bg-shelf-bg border border-shelf-border rounded-xl p-3 text-center">
                 <div className="text-[11px] text-slate-400">TMDB</div>
-                <div className="text-lg font-bold text-emerald-400 font-mono mt-0.5">
+                <div className="text-lg font-bold text-shelf-amber font-mono mt-0.5">
                   ★ {work.tmdb_rating ? work.tmdb_rating.toFixed(1) : "—"}
                 </div>
               </div>
@@ -304,7 +307,7 @@ export const MovieDetailsPage: React.FC = () => {
               {/* IMDb */}
               <div className="bg-shelf-bg border border-shelf-border rounded-xl p-3 text-center">
                 <div className="text-[11px] text-slate-400">IMDb</div>
-                <div className="text-lg font-bold text-amber-400 font-mono mt-0.5">
+                <div className="text-lg font-bold text-shelf-amber font-mono mt-0.5">
                   ★ {work.imdb_rating ? work.imdb_rating.toFixed(1) : "—"}
                 </div>
               </div>
@@ -357,7 +360,7 @@ export const MovieDetailsPage: React.FC = () => {
                     ? `Save rating${Math.round(currentRating)}/ 10 to Letterboxd using the browser`
                     : "Choose a rating before saving to Letterboxd"
                 }
-                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 text-[11px] font-medium flex items-center gap-1.5 transition disabled:opacity-40"
+                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-shelf-amber text-[11px] font-medium flex items-center gap-1.5 transition disabled:opacity-40"
               >
                 {isSubmittingToLetterboxd ? (
                   <Loader2 className="w-3 h-3 animate-spin" />
@@ -404,7 +407,7 @@ export const MovieDetailsPage: React.FC = () => {
               disabled={isTogglingWatchlist}
               className={`px-4 py-2.5 rounded-xl border text-xs font-medium flex items-center gap-2 transition ${
                 inWatchlist
-                  ? "bg-purple-500/20 text-purple-300 border-purple-500/40"
+                  ? "bg-shelf-amber/20 text-shelf-amber border-shelf-amber/40"
                   : "bg-shelf-bg hover:bg-slate-800 text-slate-200 border-shelf-border"
               }`}
             >
@@ -431,7 +434,7 @@ export const MovieDetailsPage: React.FC = () => {
             {/* Rematch Button */}
             <button
               onClick={() => setIsRematchOpen(true)}
-              className="px-4 py-2.5 rounded-xl bg-shelf-bg hover:bg-slate-800 text-rose-300 hover:text-rose-200 border border-shelf-border text-xs font-medium flex items-center gap-2 transition"
+              className="px-4 py-2.5 rounded-xl bg-shelf-bg hover:bg-slate-800 text-shelf-amber hover:text-white border border-shelf-border text-xs font-medium flex items-center gap-2 transition"
               title="Choose the correct title from TMDB if this media was matched incorrectly"
             >
               <RefreshCw className="w-4 h-4" />
@@ -550,7 +553,7 @@ export const MovieDetailsPage: React.FC = () => {
           </h2>
           <button
             onClick={() => setIsRematchOpen(true)}
-            className="px-3 py-1.5 rounded-lg bg-shelf-card hover:bg-slate-800 text-rose-300 border border-shelf-border text-xs flex items-center gap-1.5 transition"
+            className="px-3 py-1.5 rounded-lg bg-shelf-card hover:bg-slate-800 text-shelf-amber border border-shelf-border text-xs flex items-center gap-1.5 transition"
             title="Relink these media files to a different title from TMDB"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -607,7 +610,7 @@ export const MovieDetailsPage: React.FC = () => {
                       </span>
                     )}
                     {file.file_size_bytes && (
-                      <span className="px-2.5 py-1 rounded bg-shelf-bg border border-shelf-border text-emerald-400">
+                      <span className="px-2.5 py-1 rounded bg-shelf-bg border border-shelf-border text-slate-300">
                         {(file.file_size_bytes / (1024 * 1024 * 1024)).toFixed(
                           2,
                         )}{" "}

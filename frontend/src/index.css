@@ -1327,13 +1327,13 @@
   margin-top: 25px;
 }
 /* A frosted copy of the active still gives the paper and controls the same ink. */
-.app-shell[data-artwork] :is(.programme-copy, .button-primary, .movie-page .bg-shelf-amber) {
+:root:not([data-film-theme]) .app-shell[data-artwork] :is(.programme-copy, .button-primary) {
   position: relative;
   isolation: isolate;
   overflow: hidden;
   color: #181823;
 }
-.app-shell[data-artwork] :is(.programme-copy, .button-primary, .movie-page .bg-shelf-amber)::before {
+:root:not([data-film-theme]) .app-shell[data-artwork] :is(.programme-copy, .button-primary)::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -1342,12 +1342,37 @@
   background: linear-gradient(rgb(246 242 252 / .68), rgb(246 242 252 / .68)), var(--scene-image) center / cover;
   filter: blur(18px);
 }
-.movie-page .detail-lead .text-shelf-amber {
-  color: #e4dff1;
-}
 .movie-page .detail-lead .fill-shelf-amber {
   fill: currentColor;
 }
+/* Each film shares one poster hue, with separate lightness steps for readable controls. */
+:root[data-film-theme] {
+  --ink: hsl(var(--poster-hue) calc(var(--poster-strength) * 50%) 9%);
+  --surface: hsl(var(--poster-hue) calc(var(--poster-strength) * 42%) 17%);
+  --film-raised: hsl(var(--poster-hue) calc(var(--poster-strength) * 44%) 23%);
+  --line: hsl(var(--poster-hue) calc(var(--poster-strength) * 40%) 37%);
+  --stock: hsl(var(--poster-hue) calc(var(--poster-strength) * 88%) 73%);
+  --film-hover: color-mix(in srgb, var(--stock) 75%, white);
+  --caption: hsl(var(--poster-hue) calc(var(--poster-strength) * 34%) 77%);
+  --type: hsl(var(--poster-hue) calc(var(--poster-strength) * 38%) 96%);
+  --film-base: var(--ink);
+  --film-card: var(--surface);
+  --film-border: var(--line);
+  --film-accent: var(--stock);
+  --film-text: var(--type);
+  --film-caption: var(--caption);
+  --film-muted: color-mix(in srgb, var(--caption) 78%, var(--ink));
+  color-scheme: dark;
+  background-color: var(--ink);
+}
+[data-film-theme] body { background: var(--ink); }
+[data-film-theme] .app-shell {
+  background: radial-gradient(ellipse 85vw 610px at 85% 0, var(--film-raised), transparent 90%), var(--ink);
+}
+[data-film-theme] .site-bar { background-color: color-mix(in srgb, var(--ink) 88%, transparent); }
+[data-film-theme] :focus-visible { outline-color: var(--stock); }
+[data-film-theme] ::selection { background: var(--stock); color: var(--ink); }
+[data-film-theme] ::-webkit-scrollbar-thumb { background: var(--line); }
 .scene-still,
 .scene-glow {
   position: fixed;
@@ -1385,8 +1410,8 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgb(16 16 24 / .56), transparent 80%),
-    linear-gradient(0deg, var(--ink), rgb(18 18 27 / .82) 48%, transparent 84%);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 64%, transparent), transparent 80%),
+    linear-gradient(0deg, var(--ink), color-mix(in srgb, var(--ink) 86%, transparent) 48%, transparent 84%);
 }
 .movie-page > section,
 .movie-page > .detail-lead { margin-top: 2rem; }
@@ -1395,11 +1420,11 @@
   margin-top: clamp(100px, 24vh, 240px);
 }
 .movie-page .detail-lead > img {
-  background: rgb(25 25 35 / .74);
+  background: var(--surface);
 }
 .movie-page .detail-lead .bg-shelf-bg,
 .movie-page .bg-shelf-card {
-  background-color: color-mix(in srgb, var(--stock) 10%, rgb(20 20 30 / .9));
+  background-color: color-mix(in srgb, var(--surface) 93%, transparent);
 }
 @media (max-width: 767px) {
   .movie-page:has(.scene-still) .detail-lead {
