@@ -184,7 +184,7 @@ export const AddWorkModal: React.FC<AddWorkModalProps> = ({
                   <img
                     src={getTmdbImageUrl(result.poster_path, "w185")}
                     alt={result.title}
-                    className="w-14 h-20 rounded-lg object-cover bg-slate-800 shrink-0 border border-white/5"
+                    className="w-14 h-20 rounded-lg object-contain bg-slate-800 shrink-0 border border-white/5"
                   />
 
                   <div className="flex-1 min-w-0 space-y-1">

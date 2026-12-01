@@ -14,3 +14,9 @@ The filter rail shares the existing selects and query parameters. On phones it e
 - Selected Animation, checked the active filter, reset it, reversed the sort and restored highest first.
 - Opened the Letterboxd dialog from Watchlist. Dismissed it without starting an import.
 - At a 390 by 844 viewport, opened and closed the filters and storage drawer, verified keyboard focus returned to the tools button, searched for an absent title, and used Show all films to restore the catalogue.
+
+## Artwork framing
+
+The programme now fits the full still over a blurred copy at wider aspect ratios. Its pager sits with the film details. Narrow screens stack the still above the caption. Film posters use contain sizing in the catalogue, filmography, details and search results. The programme and shelf sleeves have softer corners.
+
+Verified the Arrival still, including the small figure at the bottom, at desktop width and at a 390 by 844 mobile viewport. Confirmed the pager switches films and the production frontend builds.

@@ -165,7 +165,7 @@ export const PersonDetailsPage: React.FC = () => {
                   <img
                     src={getTmdbImageUrl(movie.poster_path, "w500")}
                     alt={movie.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    className="w-full h-full object-contain"
                   />
                   <div className="absolute bottom-2 inset-x-2 flex items-center justify-between text-xs text-white">
                     <span className="font-mono text-slate-300 text-[11px]">

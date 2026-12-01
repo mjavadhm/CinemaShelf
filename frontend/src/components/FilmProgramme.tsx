@@ -18,6 +18,9 @@ export function FilmProgramme({ films }: { films: LibraryItem[] }) {
   const artwork = [data?.backdrop_path, work.poster_path].find(
     (path): path is string => Boolean(path && !failedArtwork.includes(path)),
   );
+  const artworkUrl =
+    artwork &&
+    getTmdbImageUrl(artwork, artwork === data?.backdrop_path ? "w780" : "w500");
   return (
     <section className="programme" aria-label="Your top-rated films">
       <div className="programme-copy">
@@ -50,21 +53,46 @@ export function FilmProgramme({ films }: { films: LibraryItem[] }) {
           <span>
             My rating <b>{personal_record?.user_rating}</b>/10
           </span>
+          {films.length > 1 && (
+            <div className="programme-pager">
+              <button
+                aria-label="Previous featured film"
+                onClick={() =>
+                  setIndex((position + films.length - 1) % films.length)
+                }
+              >
+                <ChevronLeft size={17} />
+              </button>
+              <span
+                aria-live="polite"
+                aria-label={`Featured film ${position + 1} of ${films.length}: ${work.title}`}
+              >
+                {position + 1} / {films.length}
+              </span>
+              <button
+                aria-label="Next featured film"
+                onClick={() => setIndex((position + 1) % films.length)}
+              >
+                <ChevronRight size={17} />
+              </button>
+            </div>
+          )}
         </div>
       </div>
       <div className="programme-screen">
-        {artwork ? (
-          <img
-            key={artwork}
-            src={getTmdbImageUrl(
-              artwork,
-              artwork === data?.backdrop_path ? "w780" : "w500",
-            )}
-            alt=""
-            onError={() =>
-              setFailedArtwork((previous) => [...previous, artwork])
-            }
-          />
+        {artwork && artworkUrl ? (
+          <>
+            <img className="programme-matte" src={artworkUrl} alt="" />
+            <img
+              className="programme-artwork"
+              key={artwork}
+              src={artworkUrl}
+              alt=""
+              onError={() =>
+                setFailedArtwork((previous) => [...previous, artwork])
+              }
+            />
+          </>
         ) : (
           <span className="programme-monogram" aria-hidden="true">
             {work.title
@@ -73,30 +101,6 @@ export function FilmProgramme({ films }: { films: LibraryItem[] }) {
               .map((word) => word[0])
               .join("")}
           </span>
-        )}
-        {films.length > 1 && (
-          <div className="programme-pager">
-            <button
-              aria-label="Previous featured film"
-              onClick={() =>
-                setIndex((position + films.length - 1) % films.length)
-              }
-            >
-              <ChevronLeft size={17} />
-            </button>
-            <span
-              aria-live="polite"
-              aria-label={`Featured film ${position + 1} of ${films.length}: ${work.title}`}
-            >
-              {position + 1} / {films.length}
-            </span>
-            <button
-              aria-label="Next featured film"
-              onClick={() => setIndex((position + 1) % films.length)}
-            >
-              <ChevronRight size={17} />
-            </button>
-          </div>
         )}
       </div>
     </section>

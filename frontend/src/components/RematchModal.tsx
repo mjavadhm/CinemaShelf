@@ -311,7 +311,7 @@ export const RematchModal: React.FC<RematchModalProps> = ({
                   <img
                     src={getTmdbImageUrl(result.poster_path, "w185")}
                     alt={result.title}
-                    className="w-16 h-24 rounded-lg object-cover bg-slate-900 border border-white/5 shrink-0"
+                    className="w-16 h-24 rounded-lg object-contain bg-slate-900 border border-white/5 shrink-0"
                   />
 
                   <div className="flex-1 flex flex-col justify-between min-w-0">

@@ -241,7 +241,7 @@ export const MovieDetailsPage: React.FC = () => {
         <img
           src={getTmdbImageUrl(work.poster_path, "w500")}
           alt={work.title}
-          className="w-48 md:w-56 rounded-xl object-cover shadow-2xl shrink-0 mx-auto md:mx-0 border border-white/10 bg-slate-900"
+          className="w-48 md:w-56 rounded-xl object-contain shadow-2xl shrink-0 mx-auto md:mx-0 border border-white/10 bg-slate-900"
         />
 
         <div className="flex-1 flex flex-col justify-between space-y-5">
