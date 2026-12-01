@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { FilmBackdrop } from "./FilmBackdrop";
 import { getWorkDetails } from "../api/endpoints";
 import { getTmdbImageUrl, type LibraryItem } from "../types/api";
 
@@ -23,6 +24,7 @@ export function FilmProgramme({ films }: { films: LibraryItem[] }) {
     getTmdbImageUrl(artwork, artwork === data?.backdrop_path ? "w780" : "w500");
   return (
     <section className="programme" aria-label="Your top-rated films">
+      {artworkUrl && <FilmBackdrop key={artworkUrl} src={artworkUrl} />}
       <div className="programme-copy">
         <p className="programme-source">
           <Star size={15} fill="currentColor" />

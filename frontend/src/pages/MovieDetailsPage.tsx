@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import React, { useLayoutEffect, useState } from "react";
+import { useNavigationType, useParams, Link } from "react-router-dom";
 import {
   ArrowLeft,
   Play,
@@ -17,6 +17,7 @@ import {
   Globe,
   RefreshCw,
 } from "lucide-react";
+import { FilmBackdrop } from "../components/FilmBackdrop";
 import { RematchModal } from "../components/RematchModal";
 import { useWorkDetails } from "../hooks/useWorkDetails";
 import { usePersonalActions } from "../hooks/usePersonalActions";
@@ -30,6 +31,10 @@ import { getTmdbImageUrl } from "../types/api";
 
 export const MovieDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const navigationType = useNavigationType();
+  useLayoutEffect(() => {
+    if (navigationType === "PUSH") window.scrollTo(0, 0);
+  }, [id, navigationType]);
   const {
     work,
     personalRecord,
@@ -218,7 +223,12 @@ export const MovieDetailsPage: React.FC = () => {
   const currentRating = personalRecord?.user_rating;
 
   return (
-    <div className="space-y-8 max-w-6xl mx-auto">
+    <div className="movie-page max-w-6xl mx-auto">
+      {work.backdrop_path ? (
+        <FilmBackdrop key={work.backdrop_path} still src={getTmdbImageUrl(work.backdrop_path, "w1280")} />
+      ) : work.poster_path ? (
+        <FilmBackdrop key={work.poster_path} src={getTmdbImageUrl(work.poster_path)} />
+      ) : null}
       {/* Top Back Navigation Button */}
       <div className="flex items-center justify-between">
         <Link

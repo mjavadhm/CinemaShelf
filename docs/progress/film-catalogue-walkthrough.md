@@ -20,3 +20,11 @@ The filter rail shares the existing selects and query parameters. On phones it e
 The programme now fits the full still over a blurred copy at wider aspect ratios. Its pager sits with the film details. Narrow screens stack the still above the caption. Film posters use contain sizing in the catalogue, filmography, details and search results. The programme and shelf sleeves have softer corners.
 
 Verified the Arrival still, including the small figure at the bottom, at desktop width and at a 390 by 844 mobile viewport. Confirmed the pager switches films and the production frontend builds.
+
+## Background artwork
+
+The library uses light from the current programme image behind the shelf and on its paper and primary button. Film details use the work's landscape still at 1280px. A dark scrim holds the text contrast. Scrolling the first 360px gradually softens and dims the still. The reduced-motion preference keeps this layer static. Works with only a poster use its colours as a soft background. Views without artwork use the shared ink and violet background.
+
+The decorative layer reuses image URLs for tinting. Cross-origin artwork does not require canvas access. Scroll handling is scoped to the mounted still, with at most one update per animation frame.
+
+Confirmed with Perfect Blue on the running frontend that the image loaded at 1280px, the blur reached 16px after scrolling and returned to zero at the top. Checked the mobile layout and the library after returning from the film. The production build and nine frontend API and metadata tests passed.
