@@ -7,6 +7,7 @@ import {
   Download,
   FolderOpen,
   HardDrive,
+  Images,
   Plus,
   Search,
   Settings2,
@@ -22,7 +23,7 @@ import { ManageLibrariesModal } from "./ManageLibrariesModal";
 import { AnalyticsAndShortcutsModal } from "./AnalyticsAndShortcutsModal";
 import { LLMSettingsModal } from "./LLMSettingsModal";
 
-type Panel = "tools" | "add" | "folders" | "insights" | "models" | null;
+type Panel = "tools" | "artwork" | "add" | "folders" | "insights" | "models" | null;
 
 export function AppLayout({
   searchQuery,
@@ -33,8 +34,12 @@ export function AppLayout({
 }) {
   const [panel, setPanel] = useState<Panel>(null);
   const [versions, setVersions] = useState(new Map<string, number>());
-  const markReady = (path: string) => {
-    setVersions(previous => new Map(previous).set(path, Date.now()));
+  const markReady = (paths: string[]) => {
+    setVersions(previous => {
+      const updated = new Map(previous);
+      for (const path of paths) updated.set(path, Date.now());
+      return updated;
+    });
   };
   const close = () => setPanel(null);
   const { pathname } = useLocation();
@@ -133,6 +138,10 @@ export function AppLayout({
                     <FolderOpen />
                     Libraries &amp; folders
                   </button>
+                  <button onClick={() => setPanel("artwork")}>
+                    <Images />
+                    Offline artwork
+                  </button>
                   <button onClick={() => setPanel("insights")}>
                     <BarChart2 />
                     Insights &amp; shortcuts
@@ -142,7 +151,6 @@ export function AppLayout({
                     AI &amp; models
                   </button>
                 </div>
-                <ArtworkStorage onReady={markReady} />
                 <h3>Storage</h3>
                 {volumes.length === 0 && <p>No drives listed.</p>}
                 {volumes.map((drive) => (
@@ -196,6 +204,12 @@ export function AppLayout({
           Downloads
         </NavLink>
       </footer>
+      <ArtworkStorage
+        open={panel === "artwork"}
+        onClose={close}
+        onOpen={() => setPanel("artwork")}
+        onReady={markReady}
+      />
       <ManageLibrariesModal isOpen={panel === "folders"} onClose={close} />
       <AddWorkModal isOpen={panel === "add"} onClose={close} />
       <AnalyticsAndShortcutsModal

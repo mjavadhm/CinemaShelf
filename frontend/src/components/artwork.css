@@ -1,0 +1,97 @@
+.art-dialog {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  z-index: 51;
+  transform: translate(-50%, -50%);
+  width: min(760px, 94vw);
+  max-height: 92dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--type);
+  background: var(--ink);
+  padding: clamp(16px, 3vw, 28px);
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.art-dialog h2 { font: 700 30px var(--display); }
+.art-dialog h3 { font: 700 20px var(--display); display: flex; align-items: center; gap: 8px; }
+.art-dialog p, .art-dialog small { color: var(--caption); font-size: 13px; overflow-wrap: anywhere; }
+.art-dialog button, .art-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--stock);
+  font-weight: 600;
+  min-height: 36px;
+  white-space: nowrap;
+}
+.art-dialog button:hover:not(:disabled) { text-decoration: underline; }
+.art-dialog .art-primary, .art-indicator {
+  padding: 8px 16px;
+  background: var(--stock);
+  color: var(--ink);
+  border-radius: 12px;
+}
+.art-indicator {
+  position: fixed;
+  right: 16px;
+  bottom: 76px;
+  z-index: 38;
+  font-size: 13px;
+  box-shadow: 0 4px 18px #0006;
+}
+.art-overview, .art-status, .art-custom > div, .art-preview > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+.art-overview, .art-status, .art-errors, .art-custom { margin-top: 18px; }
+.art-status, .art-groups section {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 14px;
+  border-radius: 12px;
+}
+.art-status { border-color: var(--stock); }
+.art-status > div { flex: 1 1 220px; min-width: 0; }
+.art-progress {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  color: var(--caption);
+  font-size: 13px;
+}
+.art-progress strong, .art-dialog h3 svg { color: var(--stock); }
+.art-progress progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 7px;
+  accent-color: var(--stock);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.art-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+.art-groups .art-progress { margin: 12px 0 4px; }
+.art-groups small { line-height: 36px; }
+.art-custom > div { justify-content: flex-start; margin: 10px 0; }
+.art-custom input, .art-custom select {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 9px;
+  border-radius: 8px;
+}
+.art-custom input { width: 100px; }
+.art-preview summary { cursor: pointer; color: var(--caption); }
+.art-preview > div { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.art-preview span { overflow-wrap: anywhere; flex: 1; }
