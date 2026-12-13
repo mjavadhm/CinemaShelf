@@ -2,14 +2,19 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db_session
+from app.core.errors import ApplicationError
+from app.jobs.artwork import ArtworkQueue
 from app.modules.metadata.models import CreditType, WorkType
 from app.modules.metadata.schemas import (
+    ArtworkControl,
     ArtworkResult,
+    ArtworkStart,
     ArtworkStats,
+    ArtworkStatus,
     ExternalSearchResultResponse,
     IngestWorkRequest,
     MediaWorkDetailResponse,
@@ -166,3 +171,34 @@ async def refresh_work(
     id: int, service: Annotated[MetadataService, Depends(get_metadata_service)]
 ) -> MediaWorkDetailResponse:
     return MediaWorkDetailResponse.model_validate(await service.refresh_work(id))
+
+
+def get_artwork_queue(request: Request) -> ArtworkQueue:
+    queue = getattr(request.app.state, "artwork", None)
+    if queue is None:
+        raise ApplicationError("artwork_disabled", "Background jobs are disabled", 503)
+    return queue
+
+
+@router.get("/artwork/queue")
+def artwork_queue_status(
+    queue: Annotated[ArtworkQueue, Depends(get_artwork_queue)],
+) -> ArtworkStatus:
+    return queue.status()
+
+
+@router.post("/artwork/queue", status_code=202)
+def start_artwork_queue(
+    body: ArtworkStart,
+    service: Annotated[MetadataService, Depends(get_metadata_service)],
+    queue: Annotated[ArtworkQueue, Depends(get_artwork_queue)],
+) -> ArtworkStatus:
+    return queue.start(service.artwork_tasks(body.items), body.concurrency)
+
+
+@router.post("/artwork/queue/control")
+def control_artwork_queue(
+    body: ArtworkControl,
+    queue: Annotated[ArtworkQueue, Depends(get_artwork_queue)],
+) -> ArtworkStatus:
+    return queue.control(body)

@@ -6,7 +6,8 @@ from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from threading import BoundedSemaphore
+from threading import BoundedSemaphore, Lock
+from time import monotonic
 
 import httpx
 from PIL import Image
@@ -16,12 +17,15 @@ _NAME = re.compile(
     r"([A-Za-z0-9_-]{1,160}\.(?:jpg|jpeg|png|webp))"
 )
 _LIMIT = 12 * 1024 * 1024
-_slots = BoundedSemaphore(1)
+_encode = BoundedSemaphore(3)
+_locks = [Lock() for _ in range(1024)]
 
 
-def download(name: str) -> bytes:
+def download(name: str, client: httpx.Client | None = None) -> bytes:
+    stream = client.stream if client else httpx.stream
+    deadline = monotonic() + 15
     data = bytearray()
-    with httpx.stream(
+    with stream(
         "GET",
         f"https://image.tmdb.org/t/p/w1280/{name}",
         timeout=5,
@@ -29,6 +33,8 @@ def download(name: str) -> bytes:
     ) as response:
         response.raise_for_status()
         for chunk in response.iter_bytes(65536):
+            if monotonic() > deadline:
+                raise httpx.ReadTimeout("Artwork transfer timed out")
             if len(data) + len(chunk) > _LIMIT:
                 raise ValueError("Artwork too large")
             data.extend(chunk)
@@ -113,33 +119,41 @@ class ArtworkCache:
         )
 
     def repair(self, source: str) -> bool:
+        try:
+            return self.transfer(source)[0]
+        except httpx.HTTPError:
+            return False
+
+    def transfer(
+        self, source: str, client: httpx.Client | None = None
+    ) -> tuple[bool, int]:
+        """Report network bytes separately from local repairs. HTTP errors reach the scheduler."""
         paths = self.paths(source)
         match = _NAME.fullmatch(source)
         if not paths or not match:
-            return False
+            return False, 0
         full, small = paths
-        with _slots:
+        size = 0
+        with _locks[hash(full) % len(_locks)]:
             if self.ready(source):
-                return True
+                return True, 0
             try:
                 main = read_valid(full)
                 if main:
-                    image = decode(main, cached=True)
+                    data = main
                 elif self.online:
-                    image = decode(download(match[1]))
-                    write_variant(full, image, 1280)
+                    data = download(match[1], client) if client else download(match[1])
+                    size = len(data)
                 else:
-                    return False
-                write_variant(small, image, 185)
-                return self.ready(source)
-            except (
-                OSError,
-                httpx.HTTPError,
-                ValueError,
-                SyntaxError,
-                Image.DecompressionBombError,
-            ):
-                return False
+                    return False, 0
+                with _encode:
+                    image = decode(data, cached=bool(main))
+                    if not main:
+                        write_variant(full, image, 1280)
+                    write_variant(small, image, 185)
+                    return self.ready(source), size
+            except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+                return False, size
 
 
 @lru_cache(maxsize=100000)

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { planArtwork, planArchive, processArtwork } from "../src/components/artworkQueue.ts";
+import { planArtwork, planArchive, applyReady, remainingTime } from "../src/components/artworkQueue.ts";
 import { getTmdbImageUrl } from "../src/types/api.ts";
 
 test("all artwork including placeholders is local", () => {
@@ -22,22 +22,7 @@ test("plan counts only complete images and caps manual batches", () => {
   assert.equal(planArtwork([], "All", 10).percent, 0);
 });
 
-test("pause waits for the current request and leaves the rest for manual resume", async () => {
-  const started = [];
-  let paused = false;
-  const batch = [1, 2, 3];
-  const cursor = await processArtwork(batch, () => paused, async item => {
-    started.push(item);
-    await Promise.resolve();
-    paused = true;
-  });
-  assert.deepEqual(started, [1]);
-  assert.equal(cursor, 1);
-  await processArtwork(batch, () => false, async item => started.push(item), cursor);
-  assert.deepEqual(started, [1, 2, 3]);
-});
-
-test("one action covers 7,168 missing images with no duplicates or concurrency", async () => {
+test("one action covers 7,168 missing images with no duplicate ids", async () => {
   const kinds = ["Portrait", "Backdrop", "Poster", "Season", "Episode"];
   const items = Array.from({ length: 7173 }, (_, item_id) => ({
     kind: kinds[item_id % 5], item_id, title: String(item_id), ready: item_id < 5,
@@ -52,16 +37,13 @@ test("one action covers 7,168 missing images with no duplicates or concurrency",
     assert.ok(group.queue.length > 100);
     assert.ok(group.queue.every(item => item.kind === group.kind && !item.ready));
   }
-  let active = 0;
-  const seen = new Set();
-  const process = async item => {
-    assert.equal(++active, 1);
-    await Promise.resolve();
-    seen.add(item.item_id);
-    active--;
-  };
-  const cursor = await processArtwork(queue, () => seen.size === 3001, process);
-  assert.equal(cursor, 3001);
-  assert.equal(await processArtwork(queue, () => false, process, cursor), 7168);
-  assert.equal(seen.size, 7168);
+  assert.equal(new Set(queue.map(item => item.item_id)).size, 7168);
+  const updated = applyReady(items, queue.slice(0, 25));
+  assert.equal(planArchive(applyReady(updated, queue.slice(0, 25))).queue.length, 7143);
+});
+
+test("show an unknown estimate until throughput is available", () => {
+  assert.equal(remainingTime(null), "Estimating…");
+  assert.equal(remainingTime(30), "30s");
+  assert.equal(remainingTime(4200), "1h 10m");
 });

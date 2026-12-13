@@ -7,9 +7,11 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.adapters.metadata_providers.artwork import ArtworkCache
 from app.bootstrap import shutdown_app, startup_app
 from app.core.config import get_settings
 from app.core.errors import ApplicationError
+from app.jobs.artwork import ArtworkQueue
 from app.modules.downloads.router import router as downloads_router
 from app.modules.integrations.router import router as integrations_router
 from app.modules.library.router import router as library_router
@@ -25,9 +27,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Manage explicit application startup and shutdown lifecycle."""
     settings = get_settings()
     startup_app(settings)
+    app.state.artwork = None
     try:
+        if settings.runner_enabled:
+            app.state.artwork = ArtworkQueue(
+                ArtworkCache(settings.poster_cache_dir, settings.artwork_online),
+                settings.poster_cache_dir,
+            )
         yield
     finally:
+        if app.state.artwork:
+            app.state.artwork.close()
         shutdown_app()
 
 
@@ -51,7 +61,12 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
-        expose_headers=["X-Total-Count", "X-Total-Pages", "X-Current-Page", "X-Page-Size"],
+        expose_headers=[
+            "X-Total-Count",
+            "X-Total-Pages",
+            "X-Current-Page",
+            "X-Page-Size",
+        ],
     )
 
     @app.exception_handler(ApplicationError)

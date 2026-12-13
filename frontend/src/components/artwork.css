@@ -95,3 +95,7 @@
 .art-preview summary { cursor: pointer; color: var(--caption); }
 .art-preview > div { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .art-preview span { overflow-wrap: anywhere; flex: 1; }
+.art-concurrency { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+.art-concurrency select { background: var(--surface); padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.art-status ul { flex: 0 0 100%; max-height: 145px; overflow-y: auto; font-size: 13px; }
+.art-status li { padding: 4px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }

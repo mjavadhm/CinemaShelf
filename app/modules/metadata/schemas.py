@@ -1,6 +1,7 @@
 """Pydantic DTOs and API contracts for the metadata module."""
 
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -173,3 +174,43 @@ class ArtworkStats(BaseModel):
 class ArtworkResult(BaseModel):
     path: str
     ready: bool
+
+
+class ArtworkRef(BaseModel):
+    kind: str = Field(min_length=1, max_length=32)
+    item_id: int = Field(gt=0)
+
+
+class ArtworkTask(ArtworkRef):
+    title: str
+    path: str
+
+
+class ArtworkStart(BaseModel):
+    items: list[ArtworkRef] = Field(min_length=1)
+    concurrency: int = Field(default=4, ge=1, le=16)
+
+
+class ArtworkControl(BaseModel):
+    job_id: str
+    action: Literal["pause", "resume", "cancel", "resize"]
+    concurrency: int | None = Field(default=None, ge=1, le=16)
+
+
+class ArtworkStatus(BaseModel):
+    job_id: str
+    phase: str
+    total: int
+    processed: int
+    concurrency: int
+    effective: int
+    active: list[ArtworkTask]
+    failed: list[ArtworkTask]
+    recent: list[ArtworkTask]
+    successes: int
+    bytes_per_second: float
+    images_per_minute: float
+    eta_seconds: int | None
+    cooldown_seconds: int
+    retries: int
+    error: str | None = None

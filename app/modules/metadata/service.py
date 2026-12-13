@@ -25,8 +25,10 @@ from app.modules.metadata.models import (
 from app.modules.metadata.repository import MetadataRepository
 from app.modules.metadata.schemas import (
     ArtworkItem,
+    ArtworkRef,
     ArtworkResult,
     ArtworkStats,
+    ArtworkTask,
     PersonCreditDetailResponse,
     PersonDetailResponse,
 )
@@ -235,6 +237,31 @@ class MetadataService:
             cast=[PersonCreditDetailResponse.model_validate(c) for c in cast_credits],
             crew=[PersonCreditDetailResponse.model_validate(c) for c in crew_credits],
         )
+
+    def artwork_tasks(self, requested: list[ArtworkRef]) -> list[ArtworkTask]:
+        records = {
+            (kind, item_id): (title, path)
+            for kind, item_id, path, title in self.repository.artwork_items()
+        }
+        cache = artwork_cache()
+        seen = set()
+        tasks = []
+        for ref in requested:
+            record = records.get((ref.kind, ref.item_id))
+            if record is None:
+                raise ApplicationError(
+                    "artwork_changed", "Reload the artwork catalog", 409
+                )
+            title, path = record
+            key = cache.paths(path) or path
+            if key not in seen:
+                seen.add(key)
+                tasks.append(
+                    ArtworkTask(
+                        kind=ref.kind, item_id=ref.item_id, title=title, path=path
+                    )
+                )
+        return tasks
 
     def artwork_stats(self) -> ArtworkStats:
         cache = artwork_cache()

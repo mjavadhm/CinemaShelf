@@ -36,17 +36,16 @@ export function planArchive(items: Artwork[]) {
   };
 }
 
-// A cursor keeps pause/resume constant-space, even for large archives.
-export async function processArtwork(
-  batch: Artwork[],
-  stopped: () => boolean,
-  process: (item: Artwork, index: number) => Promise<void>,
-  start = 0,
-) {
-  let index = start;
-  while (index < batch.length && !stopped()) {
-    await process(batch[index], index);
-    index++;
-  }
-  return index;
+export type Transfer = Artwork & { path: string };
+
+export function applyReady(items: Artwork[], completed: Transfer[]) {
+  const keys = new Set(completed.map(item => item.kind + item.item_id));
+  return items.map(item => !item.ready && keys.has(item.kind + item.item_id)
+    ? { ...item, ready: true } : item);
+}
+
+export function remainingTime(seconds: number | null) {
+  if (seconds === null) return "Estimating…";
+  if (seconds < 60) return `${seconds}s`;
+  return `${Math.floor(seconds / 3600)}h ${Math.floor(seconds / 60) % 60}m`;
 }
