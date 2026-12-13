@@ -143,9 +143,18 @@ class Review:
                 not in (key(work.title), key(work.original_title or ""))
                 or bool(parsed.year and work.release_year != parsed.year)
             )
+            confirmed = bool(
+                m
+                and m.evidence.get("confirmed")
+                and m.evidence.get("checked_work") == work.id
+                and m.evidence.get("checked_tmdb") == work.tmdb_id
+                and m.evidence.get("filename") == f.file_name
+            )
             state = (
                 "locked"
                 if m and m.locked
+                else "verified"
+                if confirmed
                 else "suspicious"
                 if suspicious
                 else "review"

@@ -115,7 +115,13 @@ class Matcher:
         return work, evidence
 
     async def recommend(
-        self, parsed: Parsed, path: Path, kind: WorkType, local: list[MediaWork]
+        self,
+        parsed: Parsed,
+        path: Path,
+        kind: WorkType,
+        local: list[MediaWork],
+        *,
+        current: MediaWork | None = None,
     ):
         cfg = get_settings()
         evidence: dict = {
@@ -133,15 +139,21 @@ class Matcher:
                 "verified": True,
             }
         choices = {}
+        evidence["search"] = "offline"
+        evidence["queries"] = []
         if cfg.library_search_online:
             queries = [(parsed.title, parsed.year)]
             if parsed.year:
                 queries.extend(
                     [(parsed.title, None), (f"{parsed.title} {parsed.year}", None)]
                 )
+            evidence["search"] = "ok"
             for title, year in queries:
                 try:
                     results = await self.meta.search_external(title, year, kind)
+                    evidence["queries"].append(
+                        {"title": title, "year": year, "results": len(results)}
+                    )
                 except (
                     ApplicationError,
                     HTTPError,
@@ -152,14 +164,15 @@ class Matcher:
                     KeyError,
                     TypeError,
                 ):
+                    evidence["search"] = "failed"
                     break
-                for candidate in results[:8]:
+                for candidate in results:
                     if candidate.work_type == kind.value:
                         choices[candidate.tmdb_id] = candidate
                 if any(
                     parsed.year
                     and x.release_year == parsed.year
-                    and key(x.title) == key(parsed.title)
+                    and key(parsed.title) in (key(x.title), key(x.original_title or ""))
                     for x in choices.values()
                 ):
                     break
@@ -192,6 +205,47 @@ class Matcher:
                 if confident
                 else "Uncertain title or release year"
             )
+        if current is not None:
+            if evidence["search"] != "ok":
+                evidence["reason"] = (
+                    "TMDB unavailable. Current match retained."
+                    if evidence["search"] == "failed"
+                    else "Online search disabled. Current match retained."
+                )
+                return None, evidence
+            if not candidates:
+                evidence["reason"] = "No TMDB results. Current match retained."
+            if (
+                not exact
+                and parsed.year
+                and kind == WorkType.MOVIE
+                and current.work_type == kind
+                and current.tmdb_id
+                and not parsed.conflict
+            ):
+                near = [
+                    c
+                    for c in candidates
+                    if key(parsed.title) in (key(c.title), key(c.original_title or ""))
+                    and (not c.release_year or abs(c.release_year - parsed.year) <= 1)
+                ]
+                if (
+                    len(near) == 1
+                    and near[0].tmdb_id == current.tmdb_id
+                    and near[0].release_year
+                ):
+                    evidence.update(
+                        suggestion=current.tmdb_id,
+                        reason=f"No exact title match in {parsed.year}. The only adjacent-year match is the current TMDB entry ({near[0].release_year}).",
+                    )
+                    return near[0], evidence
+            if (
+                selected
+                and selected.tmdb_id == current.tmdb_id
+                and current.work_type == kind
+            ):
+                evidence["suggestion"] = selected.tmdb_id
+                return selected, evidence
         mode = cfg.library_match_mode.lower()
         if (
             cards

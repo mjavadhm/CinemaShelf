@@ -60,3 +60,8 @@ def control(db: DB, run_id: int, action: Literal["pause", "resume", "cancel"]):
 @router.post("/runs/{run_id}/step")
 async def step(db: DB, run_id: int, position: int):
     return await runs.step(db, run_id, position)
+
+
+@router.post("/proposals/{file_id}/check")
+async def check(db: DB, file_id: int):
+    return await runs.check(db, file_id)

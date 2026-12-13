@@ -475,3 +475,80 @@ def test_replace_wrong_metadata_preserves_downloads(db_session, tmp_path, shared
         and restored.credits[0].person_id == person.id
     )
     assert task.library_item.work_id == old_id and file.library_item.work_id == old_id
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("scenario", ["adjacent", "exact", "tie", "outage", "empty"])
+async def test_year_search_and_progress(db_session, monkeypatch, scenario):
+    from types import SimpleNamespace
+
+    from app.modules.library import runs
+    from app.modules.library.models import LibraryItem
+    from app.modules.library.review import Review
+    from app.modules.metadata.service import MetadataService
+
+    db = db_session
+    monkeypatch.setattr(get_settings(), "library_match_mode", "automatic")
+    monkeypatch.setattr(get_settings(), "library_search_online", True)
+    work = MediaWork(
+        title="The Witch", release_year=2016, tmdb_id=310131, work_type=WorkType.MOVIE
+    )
+    file = MediaFile(
+        library_item=LibraryItem(work=work),
+        file_path="/The.Witch.2015.mkv",
+        file_name="The.Witch.2015.mkv",
+    )
+    db.add(file)
+    db.commit()
+    queries = []
+
+    def movie(year, identity):
+        return SimpleNamespace(
+            work_type="MOVIE",
+            tmdb_id=identity,
+            title="The Witch",
+            original_title=None,
+            release_year=year,
+        )
+
+    async def lookup(self, title, year, kind):
+        queries.append((title, year))
+        if scenario == "outage":
+            raise OSError()
+        if scenario == "exact":
+            return [movie(2015, 999)]
+        if year or scenario == "empty":
+            return []
+        return [movie(2016, 310131)] + ([movie(2014, 777)] if scenario == "tie" else [])
+
+    monkeypatch.setattr(MetadataService, "search_external", lookup)
+    assert Review(db).audit()["files"][0]["state"] == "suspicious"
+    evidence = await runs.check(db, file.id)
+    assert queries[0] == ("The Witch", 2015)
+    assert evidence["confirmed"] == (scenario == "adjacent")
+    if scenario == "adjacent":
+        assert ("The Witch", None) in queries
+        assert evidence["suggestion"] == 310131
+    if scenario == "exact":
+        assert evidence["suggestion"] == 999
+    run = runs.start(db)
+    assert run["current"] == {
+        "title": "The Witch",
+        "year": 2016,
+        "file": file.file_name,
+    }
+    done = await runs.step(db, run["id"], 0)
+    assert done["current"] is None and done["status"] == "done"
+    expected = (
+        "verified"
+        if scenario == "adjacent"
+        else "unavailable"
+        if scenario == "outage"
+        else "review"
+    )
+    assert done["counts"] == {expected: 1}
+    assert done["previous"]["file"] == file.file_name
+    assert (Review(db).audit()["files"][0]["state"] == "verified") == (
+        scenario == "adjacent"
+    )
+    assert file.library_item.work.tmdb_id == 310131

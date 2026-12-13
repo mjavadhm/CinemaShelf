@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from app.modules.llm.models import LLMUsageLog
 from app.modules.metadata.models import WorkType
@@ -51,7 +51,22 @@ def start(db: Session):
 
 
 def info(run: CatalogChange | None):
-    return {"id": run.id, "total": len(run.before["ids"]), **run.after} if run else None
+    if not run:
+        return None
+    ids = run.before["ids"]
+    pos = run.after["position"]
+    current = None
+    db = object_session(run)
+    if db and pos < len(ids) and run.after["status"] in ("running", "paused"):
+        file = db.get(MediaFile, ids[pos])
+        if file:
+            work = file.library_item.work
+            current = {
+                "title": work.title,
+                "year": work.release_year,
+                "file": file.file_name,
+            }
+    return {"id": run.id, "total": len(ids), "current": current, **run.after}
 
 
 def get_run(db: Session, run_id: int):
@@ -74,6 +89,59 @@ def control(db: Session, run_id: int, action: str):
     return info(run)
 
 
+async def inspect_file(file: MediaFile, matcher: Matcher):
+    path = Path(file.file_path)
+    work = file.library_item.work
+    parsed = parse(path, work.work_type == WorkType.SHOW)
+    kind = WorkType.SHOW if parsed.series else work.work_type
+    selected, evidence = await matcher.recommend(parsed, path, kind, [], current=work)
+    verified = bool(
+        selected
+        and selected.tmdb_id == work.tmdb_id
+        and kind == work.work_type
+        and not parsed.conflict
+        and (kind == WorkType.MOVIE or file.episode_ids)
+    )
+    evidence.update(
+        checked_work=work.id,
+        checked_tmdb=work.tmdb_id,
+        filename=file.file_name,
+        confirmed=verified,
+    )
+    return evidence
+
+
+def record(db: Session, file: MediaFile, evidence: dict):
+    match = db.get(FileMatch, file.id)
+    if (
+        (match and match.locked)
+        or evidence["checked_work"] != file.library_item.work_id
+        or evidence["filename"] != file.file_name
+    ):
+        return False
+    if evidence["search"] != "ok":
+        return False
+    match = match or FileMatch(file_id=file.id)
+    match.evidence = evidence
+    match.state = "verified" if evidence["confirmed"] else "review"
+    db.add(match)
+    return True
+
+
+async def check(db: Session, file_id: int):
+    file = db.get(MediaFile, file_id)
+    match = db.get(FileMatch, file_id)
+    if not file or (match and match.locked):
+        conflict("File missing or locked")
+    evidence = await inspect_file(file, Matcher(db, MetadataService(db)))
+    db.rollback()
+    file = db.get(MediaFile, file_id)
+    if not file or (not record(db, file, evidence) and evidence["search"] == "ok"):
+        conflict("File changed during search")
+    db.commit()
+    return evidence
+
+
 async def step(db: Session, run_id: int, position: int):
     run = get_run(db, run_id)
     state = run.after
@@ -87,12 +155,9 @@ async def step(db: Session, run_id: int, position: int):
     cost = state["cost"]
     evidence = None
     if file and not (match and match.locked):
-        path = Path(file.file_path)
-        work = file.library_item.work
-        parsed = parse(path, work.work_type == WorkType.SHOW)
-        kind = WorkType.SHOW if parsed.series else work.work_type
+        name = file.file_name
         last = db.scalar(select(func.max(LLMUsageLog.id))) or 0
-        _, evidence = await matcher.recommend(parsed, path, kind, [])
+        evidence = await inspect_file(file, matcher)
         if matcher.calls > state["calls"]:
             cost += (
                 db.scalar(
@@ -106,17 +171,20 @@ async def step(db: Session, run_id: int, position: int):
     run = get_run(db, run_id)
     if run.after != state:
         return info(run)
-    match = db.get(FileMatch, fid)
     file = db.get(MediaFile, fid)
-    if evidence and file and not (match and match.locked):
-        match = match or FileMatch(file_id=fid, state="review")
-        match.evidence = evidence
-        if evidence.get(
-            "suggestion"
-        ) != file.library_item.work.tmdb_id or not evidence.get("suggestion"):
-            match.state = "review"
-        db.add(match)
+    outcome = "skipped"
+    if evidence and file:
+        if record(db, file, evidence):
+            outcome = "verified" if evidence["confirmed"] else "review"
+        elif evidence["search"] != "ok":
+            outcome = "unavailable"
+    counts = dict(state.get("counts", {}))
+    counts[outcome] = counts.get(outcome, 0) + 1
     run.after = {
+        "counts": counts,
+        "previous": {"file": name, "result": outcome, "reason": evidence["reason"]}
+        if evidence
+        else None,
         "position": position + 1,
         "status": "done" if position + 1 == len(run.before["ids"]) else "running",
         "cost": cost,

@@ -12,8 +12,9 @@ type Target = { tmdb_id?:number; poster?:string; overview?:string; id?: number; 
 type Row = Target & {
   downloads:number; file_id: number; work_id: number; path: string; current: string; current_year: number | null;
   season: number | null; episodes: number[]; absolute: number | null; state: string;
-  evidence: {reason?: string; suggestion?: number; confidence?: number};
+  evidence: {confirmed?:boolean;reason?: string; suggestion?: number; confidence?: number};
 };
+type Check = {reason:string;confirmed:boolean;search:string;queries:{title:string;year:number|null;results:number}[];candidates:{tmdb_id:number;title:string;year:number|null}[]};
 type Audit = {files: Row[]; targets: Target[]; undo_id: number | null};
 type Images = {ready:number;total:number;missing:{kind:string;item_id:number}[]};
 type Preview = {artwork:Images|null;cleanup:Record<string,string>;downloads:number;transfers:number[];token: string; count: number; personal_stays_on: string[]};
@@ -26,6 +27,8 @@ export function MatchCenter() {
   const [filter,setFilter]=useState("attention");
   const [search,setSearch]=useState("");
   const [selected,setSelected]=useState<Row[]>([]);
+  const [local,setLocal]=useState(false);
+  const [check,setCheck]=useState<Check>();
   const [target,setTarget]=useState<Target>({title:"",year:null,work_type:"SHOW"});
   const [remote,setRemote]=useState<ExternalSearchResult[]>([]);
   const [preview,setPreview]=useState<Preview>();
@@ -42,9 +45,19 @@ export function MatchCenter() {
     setPreview(undefined);setRemote([]);setTransfer(false);setImages(undefined);setSelected(rows);
     if(rows.length){
       const {title,year,work_type}=rows[0];
-      const existing=audit.data?.targets.filter(t=>t.title===title && t.year===year && t.work_type===work_type);
-      setTarget(existing?.length===1?existing[0]:{title,year,work_type});
+      setTarget({title,year,work_type});
     }
+    setLocal(false);setCheck(undefined);
+  }
+  function review(row:Row){
+    choose([row]);window.scrollTo(0,0);
+    void act(async()=>{
+      setMessage("Checking TMDB · "+row.title+" "+(row.year??""));
+      const result=(await apiClient.post<Check>("/matching/proposals/"+row.file_id+"/check",null,{timeout:180000})).data;
+      setMessage("");setCheck(result);
+      setRemote(result.candidates.map(c=>({...c,release_year:c.year,work_type:row.work_type})));
+      await audit.refetch();
+    });
   }
   async function act(fn:()=>Promise<void>){
     setBusy(true);setMessage("");
@@ -55,7 +68,7 @@ export function MatchCenter() {
     choose([]); await client.invalidateQueries();setMessage("Catalog updated. Original files have not moved.");
   }
   const plan={title:target.title,work_type:target.work_type,year:target.year,remove_unused:cleanup,transfer_history:target.work_type==="SHOW"&&transfer,target_id:target.id,files:selected.map(row=>({file_id:row.file_id,...(target.work_type==="SHOW"?{season:row.season,episodes:row.episodes,absolute:row.absolute}:{})}))};
-  const update=(patch:Partial<Target>)=>{setTarget({...target,id:undefined,...patch});setPreview(undefined);setRemote([])};
+  const update=(patch:Partial<Target>)=>{setLocal(false);setTarget({...target,id:undefined,...patch});setPreview(undefined);setRemote([])};
   const edit=(file:Row,patch:Partial<Row>)=>{
     setPreview(undefined);
     setSelected(selected.map(r=>r===file?{...r,...patch}:r));
@@ -81,11 +94,16 @@ export function MatchCenter() {
       </article>}
       {selected.length>0 && <article>
         <h2>Review {selected.length} files</h2>
+        {check&&<div role="status"><strong>{check.confirmed?"Keep current match":"Current match unchanged"}</strong>
+          <p>{check.reason}</p>
+          {check.queries.map(q=><p key={q.title+"-"+q.year}>TMDB · {q.title} · {q.year??"all years"} · {q.results} results</p>)}
+        </div>}
         <div className="match-comparison">{[old,destination].map((t,index)=><article key={index}>
+          {index&&!t&&!local?<p>Current match retained until you choose a replacement.</p>:<>
           <strong>{index?"Replacement":selected.length>1?"First current match":"Current match"}</strong>
           {t?.poster && <img alt="" width={92} src={artwork(t.poster,"w92")}/>}
           <p>{t?.title??target.title} {t?t.year:target.year} · {t?.tmdb_id?"TMDB #"+t.tmdb_id:"Local"}</p>
-          <p>{t?.overview}</p>
+          <p>{t?.overview}</p></>}
         </article>)}</div>
         <div className="series-actions">
           <select aria-label="Type" value={target.work_type} onChange={e=>update({work_type:e.target.value as WorkType})}><option value="MOVIE">Movie</option><option value="SHOW">Series</option></select>
@@ -94,15 +112,16 @@ export function MatchCenter() {
           <button onClick={()=>void act(async()=>setRemote(await searchMetadata(target.title,target.year??undefined,target.work_type)))}>Search TMDB</button>
         </div>
         <select aria-label="Destination" value={target.id??""} onChange={e=>update(audit.data?.targets.find(t=>t.id===Number(e.target.value))??{})}>
-          <option value="">Create a local title</option>
+          <option value="">Choose an existing title…</option>
           {audit.data?.targets.filter(t=>t.work_type===target.work_type).map(t=><option key={t.id} value={t.id}>{t.title} · {t.year??"—"} · #{t.id}</option>)}
         </select>
-        {remote.map(r=><button key={r.tmdb_id} onClick={()=>void act(async()=>{
+        {!target.id&&<label><input type="checkbox" checked={local} onChange={e=>{setLocal(e.target.checked);setPreview(undefined)}}/>Create a new local title without provider metadata</label>}
+        {remote.filter(r=>r.tmdb_id!==old?.tmdb_id||r.work_type!==old?.work_type).map(r=><button key={r.tmdb_id} onClick={()=>void act(async()=>{
           const work=await ingestWork(r.tmdb_id,target.work_type);
           await audit.refetch();update({title:work.title,year:work.release_year??null,id:work.id});
         })}>Import metadata · {r.title} ({r.release_year}) #{r.tmdb_id}</button>)}
         <div className="match-scroll">{selected.map(row=><div key={row.file_id} className="series-actions">
-          <span>{row.path} · {row.current} → {target.title}</span>
+          <span>{row.path} · {row.current} {target.id||local?"→ "+target.title:"· unchanged"}</span>
           {target.work_type==="SHOW" && <>
             <label>Season <input type="number" min={0} value={row.season??""} onChange={e=>edit(row,{season:e.target.value===""?null:Number(e.target.value)})}/></label>
             <label>Episodes <input placeholder="1,2" defaultValue={row.episodes.join(",")} onChange={e=>edit(row,{episodes:e.target.value.split(",").map(Number)})}/></label>
@@ -118,7 +137,7 @@ export function MatchCenter() {
           <p>Link and lock {preview.count} files to {target.title} {target.id?"#"+target.id:"(new local title)"}. A database backup will be created.</p>
           {preview.personal_stays_on.length>0 && <p role="alert">{preview.transfers.length ? "Transferring history for "+preview.transfers.length+" episodes. Original ratings, notes and lists remain on the old cards." : "Personal data stays on the original titles."} · {preview.personal_stays_on.join(", ")}</p>}
           <button onClick={()=>void act(async()=>{await apiClient.post("/matching/apply",{...plan,token:preview.token});await reload();setImages(preview.artwork??undefined)})}>Confirm & lock</button>
-        </div> : <button onClick={()=>void act(async()=>setPreview((await apiClient.post<Preview>("/matching/preview",plan)).data))}>Preview changes</button>}
+        </div> : <button disabled={!target.id&&!local} onClick={()=>void act(async()=>setPreview((await apiClient.post<Preview>("/matching/preview",plan)).data))}>Preview changes</button>}
         <button onClick={()=>choose([])}>Cancel</button>
       </article>}
       <div className="series-actions">
@@ -133,8 +152,8 @@ export function MatchCenter() {
         <p><Link to={"/works/"+f.work_id}>{f.current} {f.current_year}</Link> → {f.title} {f.year} · {f.work_type} {f.season!=null?" S"+f.season+" E"+f.episodes.join(", "):""}</p>
         <p>{f.evidence.reason} {f.evidence.suggestion && " · TMDB #"+f.evidence.suggestion}</p>
         {f.state!=="locked" && <>
-          <button onClick={()=>{choose([f]);window.scrollTo(0,0)}}>Review</button>
-          {f.evidence.suggestion && <button onClick={()=>void act(async()=>{
+          <button onClick={()=>review(f)}>Review</button>
+          {f.evidence.suggestion && !f.evidence.confirmed && <button onClick={()=>void act(async()=>{
             const work=await ingestWork(f.evidence.suggestion!,f.work_type);
             await audit.refetch();choose([f]);setTarget({id:work.id,title:work.title,year:work.release_year??null,work_type:f.work_type});window.scrollTo(0,0);
           })}>Load suggested metadata</button>}
