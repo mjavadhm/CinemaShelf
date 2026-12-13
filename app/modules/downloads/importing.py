@@ -35,6 +35,24 @@ def import_completed(session: Session, task: DownloadTask) -> DownloadTask:
         with path.open("rb") as stream:
             if not stream.read(1) or (task.total_bytes and size != task.total_bytes):
                 raise OSError("incomplete")
+        if task.episode_id:
+            from app.modules.library.recognition import parse
+            from app.modules.metadata.models import MediaEpisode
+
+            ep = session.get(MediaEpisode, task.episode_id)
+            parsed = parse(path)
+            if (
+                not ep
+                or parsed.conflict
+                or (
+                    parsed.episodes
+                    and (
+                        parsed.season != ep.season_number
+                        or parsed.episodes != (ep.episode_number,)
+                    )
+                )
+            ):
+                raise JobConflictError("Check episode numbering before import.")
         media = library.repository.get_media_file_by_path(str(path))
         if media and (
             media.library_item_id != task.library_item_id

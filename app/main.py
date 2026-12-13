@@ -20,6 +20,7 @@ from app.modules.llm.router import router as llm_router
 from app.modules.metadata.router import router as metadata_router
 from app.modules.personal.router import router as personal_router
 from app.modules.playback.router import router as playback_router
+from app.modules.shows.router import router as shows_router
 from app.modules.sources.router import router as sources_router
 
 
@@ -92,6 +93,7 @@ def create_app() -> FastAPI:
     api_router.include_router(metadata_router)
     api_router.include_router(library_router)
     api_router.include_router(review_router)
+    api_router.include_router(shows_router)
     api_router.include_router(sources_router)
     api_router.include_router(playback_router)
     api_router.include_router(personal_router)

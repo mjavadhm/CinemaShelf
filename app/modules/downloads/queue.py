@@ -166,7 +166,9 @@ class DownloadQueue:
             and is_within_schedule(policy.start_hour, policy.end_hour)
         )
 
-    def create(self, req: DownloadTaskCreate, immediate: bool | None) -> DownloadTask:
+    def create(
+        self, req: DownloadTaskCreate, immediate: bool | None, *, stage: bool = False
+    ) -> DownloadTask:
         if req.request_id:
             existing = self.repo.by_request(req.request_id)
             if existing:
@@ -199,6 +201,8 @@ class DownloadQueue:
             or "\x00" in req.file_name
         ):
             raise ApplicationError("invalid_filename", "Use a single file name.", 422)
+        if item.work.work_type.value == "SHOW" and not req.episode_id:
+            raise JobConflictError("Choose a specific episode.")
         if req.episode_id is not None and not self.repo.episode_matches(
             req.episode_id, item.work_id
         ):
@@ -217,7 +221,14 @@ class DownloadQueue:
         ):
             raise JobConflictError("Already in the queue.")
         if (
-            any((req.episode_id in f.episode_ids if req.episode_id else f.episode_id is None) for f in item.media_files)
+            any(
+                (
+                    req.episode_id in f.episode_ids
+                    if req.episode_id
+                    else f.episode_id is None
+                )
+                for f in item.media_files
+            )
             and not req.allow_additional
         ):
             raise JobConflictError(
@@ -280,6 +291,8 @@ class DownloadQueue:
             self.sources.repository.create_task(task)
             if item.status in (ItemState.WANTED, ItemState.ARCHIVED):
                 item.status = ItemState.DOWNLOADING
+            if stage:
+                return task
             self.db.commit()
         except IntegrityError as exc:
             self.db.rollback()
@@ -373,7 +386,12 @@ class DownloadQueue:
                 self.db.commit()
                 return False
             if not task.options.get("additional") and any(
-                (task.episode_id in f.episode_ids if task.episode_id else f.episode_id is None) for f in task.library_item.media_files
+                (
+                    task.episode_id in f.episode_ids
+                    if task.episode_id
+                    else f.episode_id is None
+                )
+                for f in task.library_item.media_files
             ):
                 raise JobConflictError("A version is already present.")
             check_target(task)

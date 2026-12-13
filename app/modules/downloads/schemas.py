@@ -37,6 +37,7 @@ class DownloadSettings(Quality):
 
 
 class SelectionRequest(Quality):
+    episode_id: int | None = Field(default=None, gt=0)
     work_id: int = Field(gt=0)
     mode: Literal["smart", "auto"]
 

@@ -58,6 +58,8 @@ class SourcesService:
                 status_code=404,
             )
 
+        if work.work_type.value == "SHOW":
+            raise ApplicationError("series_source", "Choose an episode source in the series panel.", 422)
         llm_verifier = None
         try:
             from app.modules.llm.service import LLMService

@@ -17,7 +17,7 @@ from app.modules.sources.repository import SourcesRepository
 
 
 def eligible(release: SourceRelease, request: SelectionRequest) -> bool:
-    if release.episode_id is not None or not release.download_url.strip():
+    if release.episode_id != request.episode_id or not release.download_url.strip():
         return False
     if not request.allow_dubbed and release.is_dubbed:
         return False
@@ -60,7 +60,11 @@ class DownloadsService:
         work = self.metadata.get_work_by_id(request.work_id)
         if work is None:
             raise ApplicationError("work_not_found", "Film not found.", 404)
-        rows = self.sources.list_releases_for_work(work.id)
+        rows = (
+            self.sources.list_releases_for_work(work.id, request.episode_id)
+            if request.episode_id
+            else self.sources.list_releases_for_work(work.id)
+        )
         choices = sorted(
             (
                 row

@@ -90,8 +90,10 @@ class PlaybackService:
             )
 
         candidates = item.media_files
+        if episode_id is None and item.work.work_type.value == "SHOW":
+            raise ApplicationError("episode_required", "Choose an episode to play.", 422)
         if episode_id is not None:
-            candidates = [f for f in candidates if f.episode_id == episode_id]
+            candidates = [f for f in candidates if episode_id in f.episode_ids]
 
         if not candidates:
             raise ApplicationError(
@@ -169,6 +171,9 @@ class PlaybackService:
             )
             self.repository.save_progress(progress)
 
+        if episode_id is not None:
+            from app.modules.shows.service import Shows, episode_state
+            episode_state(self.session,Shows(self.session,work_id).episode(episode_id),progress.is_completed)
         self.session.commit()
         return progress
 
@@ -200,6 +205,9 @@ class PlaybackService:
             )
             self.repository.save_progress(progress)
 
+        if episode_id is not None:
+            from app.modules.shows.service import Shows, episode_state
+            episode_state(self.session,Shows(self.session,work_id).episode(episode_id),progress.is_completed)
         self.session.commit()
         return progress
 

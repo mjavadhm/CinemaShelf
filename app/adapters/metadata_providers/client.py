@@ -325,6 +325,37 @@ class MetadataProvidersClient:
             if should_close:
                 await client.aclose()
 
+    async def fetch_season(self, tmdb_id: int, season: int) -> list[ExternalEpisode]:
+        if not self.settings.tmdb_api_key:
+            raise ProviderUnavailableError("TMDB API key is missing")
+        client = self._get_client()
+        try:
+            response = await client.get(
+                f"{self.TMDB_BASE_URL}/tv/{tmdb_id}/season/{season}",
+                params={"api_key": self.settings.tmdb_api_key},
+            )
+            response.raise_for_status()
+            rows = response.json()["episodes"]
+            return [
+                ExternalEpisode(
+                    season_number=int(row["season_number"]),
+                    episode_number=int(row["episode_number"]),
+                    tmdb_episode_id=row["id"],
+                    title=row.get("name"),
+                    overview=row.get("overview"),
+                    runtime_minutes=row.get("runtime"),
+                    air_date=self._parse_date(row.get("air_date")),
+                    still_path=row.get("still_path"),
+                    tmdb_rating=row.get("vote_average"),
+                )
+                for row in rows
+            ]
+        except (httpx.HTTPError, ValueError, TypeError, KeyError) as exc:
+            raise ProviderUnavailableError("Unable to retrieve season") from exc
+        finally:
+            if self._http_client is None:
+                await client.aclose()
+
     async def fetch_details(
         self,
         tmdb_id: int,
