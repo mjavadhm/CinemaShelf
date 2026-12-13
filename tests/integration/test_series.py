@@ -319,3 +319,54 @@ async def test_series_api_and_drive_states(db_session, tmp_path, monkeypatch):
     rows[0].tmdb_episode_id = 999
     with pytest.raises(ApplicationError):
         await Shows(db, show.id).refresh(1)
+
+
+def test_episode_history_transfer_and_undo(db_session):
+    from datetime import date
+
+    from app.modules.library.models import LibraryItem
+    from app.modules.library.review import MatchPlan, Review
+    from app.modules.personal.models import (
+        EpisodePersonal,
+        PersonalRecord,
+        WatchDiaryLog,
+    )
+
+    db = db_session
+    old = MediaWork(title="Episode 2", work_type=WorkType.MOVIE)
+    file = MediaFile(
+        library_item=LibraryItem(work=old),
+        file_name="Dark.S01E02.mkv",
+        file_path="/Dark.S01E02.mkv",
+    )
+    log = WatchDiaryLog(work=old, watched_date=date.today(), review_text="old review")
+    db.add_all(
+        [file, log, PersonalRecord(work=old, user_rating=9, personal_notes="my note")]
+    )
+    db.commit()
+    review = Review(db)
+    plan = MatchPlan.model_validate(
+        {
+            "title": "Dark",
+            "work_type": "SHOW",
+            "transfer_history": True,
+            "files": [{"file_id": file.id, "season": 1, "episodes": [2]}],
+        }
+    )
+    plan.token = review.preview(plan)["token"]
+    result = review.apply(plan)
+    eid = log.episode_id
+    state = db.get(EpisodePersonal, eid)
+    assert (
+        log.work_id == result["work_id"]
+        and state.watched
+        and state.rating == 9
+        and state.notes == "my note"
+    )
+    review.undo(result["change_id"])
+    assert (
+        log.work_id == old.id
+        and log.episode_id is None
+        and log.review_text == "old review"
+    )
+    assert db.get(EpisodePersonal, eid) is None

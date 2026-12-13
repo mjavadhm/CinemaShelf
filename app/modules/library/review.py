@@ -23,7 +23,9 @@ from app.modules.library.models import (
     MediaFile,
 )
 from app.modules.library.recognition import key, parse
-from app.modules.metadata.models import MediaWork, WorkType
+from app.modules.metadata.models import MediaEpisode, MediaWork, WorkType
+
+from . import history_transfer as history
 
 
 class Assignment(BaseModel):
@@ -34,6 +36,7 @@ class Assignment(BaseModel):
 
 
 class MatchPlan(BaseModel):
+    transfer_history: bool = False
     target_id: int | None = None
     title: str = Field(min_length=1, max_length=500)
     year: int | None = Field(default=None, ge=1800, le=2200)
@@ -231,11 +234,37 @@ class Review:
                 or old.external_mappings
             ):
                 warnings.append(old.title)
-        token = digest([plan.model_dump(exclude={"token"}), rows, sorted(warnings)])
+        transfers = {}
+        if plan.transfer_history:
+            destinations = set()
+            for a, row in zip(plan.files, rows, strict=True):
+                source = self.db.get(MediaWork, row["work"])
+                if not source.personal_record and not source.watch_diary_logs:
+                    continue
+                history.validate_source(source)
+                history.check(plan.work_type == WorkType.SHOW and len(a.episodes) == 1)
+                position = (a.season, a.episodes[0])
+                history.check(position not in destinations)
+                destinations.add(position)
+                if target:
+                    dest = self.db.scalar(
+                        select(MediaEpisode.id).filter_by(
+                            work_id=target.id,
+                            season_number=a.season,
+                            episode_number=a.episodes[0],
+                        )
+                    )
+                    if dest:
+                        history.empty_destination(self.db, dest)
+                transfers[a.file_id] = history.snapshot(source)
+        token = digest(
+            [plan.model_dump(exclude={"token"}), rows, sorted(warnings), transfers]
+        )
         return {
             "token": token,
             "count": len(ids),
             "personal_stays_on": warnings,
+            "transfers": list(transfers),
             "target": plan.title,
         }
 
@@ -254,6 +283,8 @@ class Review:
         self.db.connection().exec_driver_sql("BEGIN IMMEDIATE")
         if self.preview(plan)["token"] != plan.token:
             conflict("Preview has expired")
+        transfers = self.preview(plan)["transfers"]
+        moved = []
         ids = [a.file_id for a in plan.files]
         before = self.snapshot(ids)
         work = (
@@ -290,6 +321,8 @@ class Review:
                         )
                     )
                     aliases.append([work.id, a.absolute])
+            if a.file_id in transfers:
+                moved.append(history.transfer(self.db, f.library_item.work, mapped[0]))
             cover(f, mapped)
             f.library_item = target
             if f.root_id and not self.db.scalar(
@@ -320,6 +353,7 @@ class Review:
                 "rows": self.snapshot(ids),
                 "memberships": [m.id for m in memberships],
                 "aliases": aliases,
+                "transfers": moved,
             },
         )
         self.db.add(event)
@@ -354,6 +388,8 @@ class Review:
                 m.evidence = row["evidence"]
             else:
                 self.db.delete(m)
+        for entry in event.after.get("transfers", []):
+            history.restore(self.db, entry)
         for mid in event.after["memberships"]:
             membership = self.db.get(LibraryMembership, mid)
             if membership and membership.work_id == target.work_id:

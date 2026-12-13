@@ -14,10 +14,11 @@ type Row = Target & {
   evidence: {reason?: string; suggestion?: number; confidence?: number};
 };
 type Audit = {files: Row[]; targets: Target[]; undo_id: number | null};
-type Preview = {token: string; count: number; personal_stays_on: string[]};
+type Preview = {transfers:number[];token: string; count: number; personal_stays_on: string[]};
 export function MatchCenter() {
   const client = useQueryClient();
   const audit = useQuery({queryKey:["matching"], queryFn:async ()=>(await apiClient.get<Audit>("/matching/proposals")).data});
+  const [transfer,setTransfer]=useState(false);
   const [filter,setFilter]=useState("attention");
   const [search,setSearch]=useState("");
   const [selected,setSelected]=useState<Row[]>([]);
@@ -31,7 +32,7 @@ export function MatchCenter() {
   const visible=files.filter(f=>(filter==="all" || (filter==="attention" ? !["verified","locked"].includes(f.state) : filter===f.state))
     && [f.path,f.current,f.title].join(" ").toLowerCase().includes(search.toLowerCase()));
   function choose(rows:Row[]) {
-    setPreview(undefined);setRemote([]);setSelected(rows);
+    setPreview(undefined);setRemote([]);setTransfer(false);setSelected(rows);
     if(rows.length){
       const {title,year,work_type}=rows[0];
       const existing=audit.data?.targets.filter(t=>t.title===title && t.year===year && t.work_type===work_type);
@@ -46,7 +47,7 @@ export function MatchCenter() {
   async function reload(){
     choose([]); await client.invalidateQueries();setMessage("Catalog updated. Original files have not moved.");
   }
-  const plan={...target,target_id:target.id,files:selected.map(row=>({file_id:row.file_id,...(target.work_type==="SHOW"?{season:row.season,episodes:row.episodes,absolute:row.absolute}:{})}))};
+  const plan={...target,transfer_history:target.work_type==="SHOW"&&transfer,target_id:target.id,files:selected.map(row=>({file_id:row.file_id,...(target.work_type==="SHOW"?{season:row.season,episodes:row.episodes,absolute:row.absolute}:{})}))};
   const update=(patch:Partial<Target>)=>{setTarget({...target,id:undefined,...patch});setPreview(undefined);setRemote([])};
   const edit=(file:Row,patch:Partial<Row>)=>{
     setPreview(undefined);
@@ -87,9 +88,10 @@ export function MatchCenter() {
           </>}
           <button onClick={()=>{setPreview(undefined);setSelected(selected.filter(x=>x!==row))}}>Remove</button>
         </div>)}</div>
+        {target.work_type==="SHOW" && <label><input type="checkbox" checked={transfer} onChange={e=>{setTransfer(e.target.checked);setPreview(undefined)}}/>Move diary entries and copy rating and notes from single-file movie cards to empty episodes</label>}
         {preview ? <div>
           <p>Link and lock {preview.count} files to {target.title} {target.id?"#"+target.id:"(new local title)"}. A database backup will be created.</p>
-          {preview.personal_stays_on.length>0 && <p role="alert">Personal history, ratings and lists stay on the original titles. Review them separately · {preview.personal_stays_on.join(", ")}</p>}
+          {preview.personal_stays_on.length>0 && <p role="alert">{preview.transfers.length ? "Transferring history for "+preview.transfers.length+" episodes. Original ratings, notes and lists remain on the old cards." : "Personal data stays on the original titles."} · {preview.personal_stays_on.join(", ")}</p>}
           <button onClick={()=>void act(async()=>{await apiClient.post("/matching/apply",{...plan,token:preview.token});await reload()})}>Confirm & lock</button>
         </div> : <button onClick={()=>void act(async()=>setPreview((await apiClient.post<Preview>("/matching/preview",plan)).data))}>Preview changes</button>}
         <button onClick={()=>choose([])}>Cancel</button>
