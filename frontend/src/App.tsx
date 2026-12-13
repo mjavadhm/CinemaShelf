@@ -12,7 +12,10 @@ import { WatchlistDownloadsPage } from './pages/WatchlistDownloadsPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
+    // The local API remains reachable when the device has no Internet connection.
+    mutations: { networkMode: 'always' },
     queries: {
+      networkMode: 'always',
       retry: 1,
       refetchOnWindowFocus: false,
     },

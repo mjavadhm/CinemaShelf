@@ -1,3 +1,4 @@
+import { useArtworkUrl } from "../hooks/useArtworkUrl";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -12,7 +13,7 @@ import {
 } from "lucide-react";
 import { useCatalogue } from "../hooks/useCatalogue";
 import { usePlaybackLaunch } from "../hooks/usePlaybackLaunch";
-import { getTmdbImageUrl, type CatalogueFilm } from "../types/api";
+import { type CatalogueFilm } from "../types/api";
 import {
   recentCopies,
   tonightPicks,
@@ -21,6 +22,7 @@ import { FilmPoster } from "../components/FilmPoster";
 import { FavouriteCarousel } from "../components/FavouriteCarousel";
 
 function TonightArtwork({ film }: { film: CatalogueFilm }) {
+  const artworkUrlFor = useArtworkUrl();
   const [failed, setFailed] = useState<string[]>([]);
   const path = [film.backdrop_path, film.work.poster_path].find(
     (path): path is string => !!path && !failed.includes(path),
@@ -33,7 +35,7 @@ function TonightArtwork({ film }: { film: CatalogueFilm }) {
     >
       {path ? (
         <img
-          src={getTmdbImageUrl(
+          src={artworkUrlFor(
             path,
             path === film.backdrop_path ? "w780" : "w500",
           )}

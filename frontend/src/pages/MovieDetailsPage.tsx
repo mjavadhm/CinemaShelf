@@ -1,3 +1,4 @@
+import { useArtworkUrl } from "../hooks/useArtworkUrl";
 import React, { useLayoutEffect, useState } from "react";
 import { useNavigationType, useParams, Link } from "react-router-dom";
 import {
@@ -28,10 +29,12 @@ import {
   useSearchAndAddWork,
   useWorkReleases,
 } from "../hooks/useSearchAndAddWork";
+import { apiClient } from "../api/client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { rateMovieOnLetterboxd } from "../api/endpoints";
-import { getTmdbImageUrl } from "../types/api";
 
 export const MovieDetailsPage: React.FC = () => {
+  const artworkUrlFor = useArtworkUrl();
   const { id } = useParams<{ id: string }>();
   const navigationType = useNavigationType();
   useLayoutEffect(() => {
@@ -47,6 +50,12 @@ export const MovieDetailsPage: React.FC = () => {
     error,
     refetchAll,
   } = useWorkDetails(id);
+
+  const queryClient = useQueryClient();
+  const refresh = useMutation({
+    mutationFn: (workId: number) => apiClient.post(`/metadata/works/${workId}/refresh`),
+    onSuccess: () => queryClient.invalidateQueries(),
+  });
 
   usePosterTheme(work?.poster_path ?? work?.backdrop_path);
 
@@ -227,9 +236,9 @@ export const MovieDetailsPage: React.FC = () => {
   return (
     <div className="movie-page max-w-6xl mx-auto">
       {work.backdrop_path ? (
-        <FilmBackdrop key={work.backdrop_path} still src={getTmdbImageUrl(work.backdrop_path, "w1280")} />
+        <FilmBackdrop key={work.backdrop_path} still src={artworkUrlFor(work.backdrop_path, "w1280")} />
       ) : work.poster_path ? (
-        <FilmBackdrop key={work.poster_path} src={getTmdbImageUrl(work.poster_path)} />
+        <FilmBackdrop key={work.poster_path} src={artworkUrlFor(work.poster_path)} />
       ) : null}
       {/* Top Back Navigation Button */}
       <div className="flex items-center justify-between">
@@ -251,7 +260,7 @@ export const MovieDetailsPage: React.FC = () => {
       {/* Hero Section */}
       <div className="detail-lead flex flex-col md:flex-row gap-7">
         <img
-          src={getTmdbImageUrl(work.poster_path, "w500")}
+          src={artworkUrlFor(work.poster_path, "w500")}
           alt={work.title}
           className="w-48 md:w-56 rounded-xl object-contain shadow-2xl shrink-0 mx-auto md:mx-0 border border-white/10 bg-slate-900"
         />
@@ -422,7 +431,17 @@ export const MovieDetailsPage: React.FC = () => {
               </Link>
             )}
 
-            {/* Discover Zarfilm Releases Button */}
+            <button
+              type="button"
+              disabled={refresh.isPending}
+              onClick={() => refresh.mutate(work.id)}
+              className="px-4 py-2.5 rounded-xl border border-shelf-border text-xs flex items-center gap-2 disabled:opacity-50"
+            >
+              <RefreshCw size={16} className={refresh.isPending ? "animate-spin" : ""} />
+              {refresh.isPending ? "Refreshing…" : "Refresh metadata"}
+            </button>
+            {refresh.variables === work.id && refresh.isError && <span role="alert">Refresh failed. Try again online.</span>}
+            {refresh.variables === work.id && refresh.isSuccess && <span role="status">Metadata refreshed.</span>}
             <button
               onClick={handleDiscoverZarfilm}
               disabled={isDiscoveringReleases}
@@ -686,7 +705,7 @@ export const MovieDetailsPage: React.FC = () => {
                 className="group bg-shelf-card border border-shelf-border rounded-xl overflow-hidden flex flex-col hover:border-shelf-amber/60 transition shadow-md"
               >
                 <img
-                  src={getTmdbImageUrl(credit.person.profile_path, "w300")}
+                  src={artworkUrlFor(credit.person.profile_path, "w300")}
                   alt={credit.person.name}
                   className="w-full h-44 object-cover bg-slate-900 group-hover:scale-105 transition-transform duration-300"
                 />

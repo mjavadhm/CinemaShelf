@@ -2,19 +2,21 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db_session
 from app.modules.metadata.models import CreditType, WorkType
 from app.modules.metadata.schemas import (
+    ArtworkResult,
+    ArtworkStats,
     ExternalSearchResultResponse,
     IngestWorkRequest,
     MediaWorkDetailResponse,
     MediaWorkSummaryResponse,
     PersonDetailResponse,
 )
-from app.modules.metadata.service import MetadataService
+from app.modules.metadata.service import MetadataService, artwork_cache
 
 router = APIRouter(prefix="/metadata", tags=["metadata"])
 
@@ -121,3 +123,46 @@ def get_person_filmography(
     )
     return [MediaWorkSummaryResponse.model_validate(w) for w in works]
 
+
+@router.get("/artwork")
+def artwork(
+    path: Annotated[str, Query(max_length=500)] = "", thumb: bool = False
+) -> Response:
+    data = artwork_cache().get(path, thumb=thumb)
+    if data:
+        return Response(
+            data,
+            media_type="image/webp",
+            headers={"Cache-Control": "private, max-age=3600"},
+        )
+    return Response(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300">'
+        '<rect width="200" height="300" fill="#161c26"/>'
+        '<path fill="none" stroke="#718096" stroke-width="5" d="M66 125h68v50H66z M66 138h68 M66 162h68"/>'
+        "</svg>",
+        media_type="image/svg+xml",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.get("/artwork/stats")
+def artwork_stats(
+    service: Annotated[MetadataService, Depends(get_metadata_service)],
+) -> ArtworkStats:
+    return service.artwork_stats()
+
+
+@router.post("/artwork/repair/{kind}/{item_id}")
+def repair_artwork(
+    service: Annotated[MetadataService, Depends(get_metadata_service)],
+    kind: str,
+    item_id: int,
+) -> ArtworkResult:
+    return service.repair_artwork(kind, item_id)
+
+
+@router.post("/works/{id}/refresh", response_model=MediaWorkDetailResponse)
+async def refresh_work(
+    id: int, service: Annotated[MetadataService, Depends(get_metadata_service)]
+) -> MediaWorkDetailResponse:
+    return MediaWorkDetailResponse.model_validate(await service.refresh_work(id))

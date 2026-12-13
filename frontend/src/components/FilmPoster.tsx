@@ -1,5 +1,5 @@
+import { useArtworkUrl } from "../hooks/useArtworkUrl";
 import { useState } from "react";
-import { getTmdbImageUrl } from "../types/api";
 
 export function FilmPoster({
   path,
@@ -12,6 +12,7 @@ export function FilmPoster({
   year?: number | null;
   id: number;
 }) {
+  const artworkUrlFor = useArtworkUrl();
   const [failed, setFailed] = useState<string>();
   return (
     <div className={`film-poster sleeve-${id % 4}`} aria-hidden="true">
@@ -21,7 +22,7 @@ export function FilmPoster({
       </div>
       {path && path !== failed && (
         <img
-          src={getTmdbImageUrl(path)}
+          src={artworkUrlFor(path)}
           alt=""
           loading="lazy"
           onError={() => setFailed(path)}

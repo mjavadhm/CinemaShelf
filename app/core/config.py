@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     data_dir: Path = Path("./data")
     database_url: str = "sqlite:///./data/cinemashelf.db"
     poster_cache_dir: Path = Path("./data/posters")
+    artwork_online: bool = True
     log_dir: Path = Path("./data/logs")
     zarfilm_profile_dir: Path = Path("./data/profiles/zarfilm")
     letterboxd_profile_dir: Path = Path("./data/profiles/letterboxd")

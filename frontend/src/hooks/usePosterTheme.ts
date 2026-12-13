@@ -1,10 +1,10 @@
+import { useArtworkUrl } from "./useArtworkUrl";
 import { useLayoutEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getTmdbImageUrl } from "../types/api";
 import { dominantPosterColour, type PosterColour } from "../theme/posterColour";
 
 async function readPosterColour(url: string): Promise<PosterColour> {
-  const cacheKey = `cinemashelf:poster-colour:v1:${url}`;
+  const cacheKey = `cinemashelf:poster-colour:v2:${url}`;
   try {
     const cached: PosterColour | null = JSON.parse(
       localStorage.getItem(cacheKey) || "null",
@@ -25,8 +25,16 @@ async function readPosterColour(url: string): Promise<PosterColour> {
 
   const image = new Image();
   image.crossOrigin = "anonymous";
-  image.src = url;
-  await image.decode();
+  const response = await fetch(url);
+  if (!response.ok || response.headers.get("content-type") !== "image/webp") {
+    throw new Error("No local artwork");
+  }
+  image.src = URL.createObjectURL(await response.blob());
+  try {
+    await image.decode();
+  } finally {
+    URL.revokeObjectURL(image.src);
+  }
   const canvas = document.createElement("canvas");
   canvas.width = 48;
   canvas.height = Math.max(
@@ -48,7 +56,8 @@ async function readPosterColour(url: string): Promise<PosterColour> {
 }
 
 export function usePosterTheme(path?: string | null) {
-  const url = path ? getTmdbImageUrl(path, "w92") : "";
+  const artworkUrlFor = useArtworkUrl();
+  const url = path ? artworkUrlFor(path, "w92") : "";
   const { data } = useQuery({
     queryKey: ["poster-colour", url],
     queryFn: () => readPosterColour(url),

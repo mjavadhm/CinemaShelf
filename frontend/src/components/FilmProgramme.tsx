@@ -1,12 +1,14 @@
+import { useArtworkUrl } from "../hooks/useArtworkUrl";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { FilmBackdrop } from "./FilmBackdrop";
 import { getWorkDetails } from "../api/endpoints";
-import { getTmdbImageUrl, type CatalogueFilm } from "../types/api";
+import { type CatalogueFilm } from "../types/api";
 
 export function FilmProgramme({ films }: { films: CatalogueFilm[] }) {
+  const artworkUrlFor = useArtworkUrl();
   const [index, setIndex] = useState(0);
   const position = index % films.length;
   const { work, personal_record } = films[position];
@@ -21,7 +23,7 @@ export function FilmProgramme({ films }: { films: CatalogueFilm[] }) {
   );
   const artworkUrl =
     artwork &&
-    getTmdbImageUrl(artwork, artwork === data?.backdrop_path ? "w780" : "w500");
+    artworkUrlFor(artwork, artwork === data?.backdrop_path ? "w780" : "w500");
   return (
     <section className="programme" aria-label="Your top-rated films">
       {artworkUrl && <FilmBackdrop key={artworkUrl} src={artworkUrl} />}

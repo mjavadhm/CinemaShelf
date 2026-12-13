@@ -5,11 +5,13 @@ from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
+from app.adapters.metadata_providers.artwork import ArtworkCache
 from app.adapters.metadata_providers.client import (
     ExternalSearchResult,
     MetadataProvidersClient,
     MetadataProvidersPort,
 )
+from app.core.config import get_settings
 from app.core.errors import ApplicationError
 from app.modules.metadata.models import (
     CreditType,
@@ -22,6 +24,9 @@ from app.modules.metadata.models import (
 )
 from app.modules.metadata.repository import MetadataRepository
 from app.modules.metadata.schemas import (
+    ArtworkItem,
+    ArtworkResult,
+    ArtworkStats,
     PersonCreditDetailResponse,
     PersonDetailResponse,
 )
@@ -231,3 +236,69 @@ class MetadataService:
             crew=[PersonCreditDetailResponse.model_validate(c) for c in crew_credits],
         )
 
+    def artwork_stats(self) -> ArtworkStats:
+        cache = artwork_cache()
+        items = []
+        seen = set()
+        for kind, item_id, path, title in self.repository.artwork_items():
+            key = cache.paths(path) or path
+            if key not in seen:
+                seen.add(key)
+                items.append(
+                    ArtworkItem(
+                        kind=kind, item_id=item_id, title=title, ready=cache.ready(path)
+                    )
+                )
+        return ArtworkStats(items=items, bytes_used=cache.usage(), online=cache.online)
+
+    def repair_artwork(self, kind: str, item_id: int) -> ArtworkResult:
+        path = self.repository.artwork_source(kind, item_id)
+        if not path:
+            raise ApplicationError("artwork_not_found", "Artwork unavailable", 404)
+        return ArtworkResult(path=path, ready=artwork_cache().repair(path))
+
+    async def refresh_work(self, work_id: int) -> MediaWork:
+        work = self.get_work(work_id)
+        details = await self.provider.fetch_details(
+            work.tmdb_id, work_type=work.work_type.value
+        )
+        if details.tmdb_id != work.tmdb_id or details.work_type != work.work_type.value:
+            raise ApplicationError(
+                "provider_mismatch", "Unexpected work returned by provider", 502
+            )
+        for field in (
+            "title",
+            "original_title",
+            "original_language",
+            "overview",
+            "release_date",
+            "release_year",
+            "runtime_minutes",
+            "status",
+            "poster_path",
+            "backdrop_path",
+            "tmdb_rating",
+            "tmdb_vote_count",
+            "imdb_rating",
+            "imdb_votes",
+            "rotten_tomatoes_score",
+            "metascore",
+        ):
+            value = getattr(details, field)
+            if value is not None and value != "":
+                setattr(work, field, value)
+        portraits = {
+            c.tmdb_person_id: c.profile_path for c in details.credits if c.profile_path
+        }
+        for credit in work.credits:
+            person = credit.person
+            if person.tmdb_person_id in portraits:
+                person.profile_path = portraits[person.tmdb_person_id]
+        work.last_synced_at = datetime.now(UTC)
+        self.session.commit()
+        return self.get_work(work_id)
+
+
+def artwork_cache() -> ArtworkCache:
+    settings = get_settings()
+    return ArtworkCache(settings.poster_cache_dir, settings.artwork_online)

@@ -155,3 +155,21 @@ class IngestWorkRequest(BaseModel):
 
     tmdb_id: int
     work_type: WorkType = WorkType.MOVIE
+
+
+class ArtworkItem(BaseModel):
+    kind: str
+    item_id: int
+    title: str
+    ready: bool
+
+
+class ArtworkStats(BaseModel):
+    items: list[ArtworkItem]
+    bytes_used: int
+    online: bool
+
+
+class ArtworkResult(BaseModel):
+    path: str
+    ready: bool

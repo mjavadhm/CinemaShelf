@@ -1,3 +1,4 @@
+import { useArtworkUrl } from "../hooks/useArtworkUrl";
 import React, { useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import {
@@ -9,9 +10,9 @@ import {
   User,
 } from "lucide-react";
 import { usePersonDetails } from "../hooks/usePersonDetails";
-import { getTmdbImageUrl } from "../types/api";
 
 export const PersonDetailsPage: React.FC = () => {
+  const artworkUrlFor = useArtworkUrl();
   const { id } = useParams<{ id: string }>();
   const { person, castWorks, crewWorks, isLoading, isError, error } =
     usePersonDetails(id);
@@ -69,7 +70,7 @@ export const PersonDetailsPage: React.FC = () => {
         <div className="w-32 h-40 sm:w-40 sm:h-52 rounded-xl overflow-hidden bg-slate-900 border border-white/10 shrink-0 shadow-lg">
           {person.profile_path ? (
             <img
-              src={getTmdbImageUrl(person.profile_path, "w300")}
+              src={artworkUrlFor(person.profile_path, "w300")}
               alt={person.name}
               className="w-full h-full object-cover"
             />
@@ -163,7 +164,7 @@ export const PersonDetailsPage: React.FC = () => {
               >
                 <div className="relative aspect-[2/3] bg-slate-900 overflow-hidden">
                   <img
-                    src={getTmdbImageUrl(movie.poster_path, "w500")}
+                    src={artworkUrlFor(movie.poster_path, "w500")}
                     alt={movie.title}
                     className="w-full h-full object-contain"
                   />

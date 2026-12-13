@@ -373,20 +373,15 @@ export interface DirectoryBrowseResponse {
 }
 
 /**
- * Helper to construct full TMDB image URLs safely.
+ * Serve every image through the local archive.
  */
 export function getTmdbImageUrl(
   path?: string | null,
   size: 'w92' | 'w185' | 'w300' | 'w500' | 'w780' | 'w1280' | 'original' = 'w500'
 ): string {
-  if (!path) {
-    return 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500&auto=format&fit=crop&q=80';
-  }
-  if (path.startsWith('http://') || path.startsWith('https://')) {
-    return path;
-  }
-  const clean = path.startsWith('/') ? path : `/${path}`;
-  return `https://image.tmdb.org/t/p/${size}${clean}`;
+  const base = (import.meta.env?.VITE_API_BASE_URL || "/api").replace(/\/$/, "");
+  const thumb = size === "w92" || size === "w185";
+  return `${base}/metadata/artwork?path=${encodeURIComponent(path ?? "")}&thumb=${thumb}`;
 }
 
 // -----------------------------------------------------------------------------

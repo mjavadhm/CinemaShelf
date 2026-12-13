@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from app.modules.metadata.models import (
     CreditType,
     Genre,
+    MediaEpisode,
     MediaSeason,
     MediaWork,
     Person,
@@ -178,3 +179,29 @@ class MetadataRepository:
         )
         return self.session.scalars(stmt).all()
 
+    def artwork_items(self) -> list[tuple[str, int, str, str]]:
+        items = []
+        for kind, model, column, label in _ARTWORK:
+            stmt = (
+                select(model.id, column, label).where(column != "").order_by(model.id)
+            )
+            for item_id, path, title in self.session.execute(stmt):
+                if not path:
+                    continue
+                items.append((kind, item_id, path, title or f"{kind} #{item_id}"))
+        return items
+
+    def artwork_source(self, kind: str, item_id: int) -> str | None:
+        for category, model, column, _ in _ARTWORK:
+            if category == kind:
+                return self.session.scalar(select(column).where(model.id == item_id))
+        return None
+
+
+_ARTWORK = (
+    ("Poster", MediaWork, MediaWork.poster_path, MediaWork.title),
+    ("Backdrop", MediaWork, MediaWork.backdrop_path, MediaWork.title),
+    ("Season", MediaSeason, MediaSeason.poster_path, MediaSeason.title),
+    ("Episode", MediaEpisode, MediaEpisode.still_path, MediaEpisode.title),
+    ("Portrait", Person, Person.profile_path, Person.name),
+)

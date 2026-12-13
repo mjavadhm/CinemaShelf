@@ -15,6 +15,8 @@ import {
 import { useStorageVolumes } from "../hooks/useStorageVolumes";
 import { useDownloadQueue } from "../hooks/useDownloadQueue";
 import { useWatchlistWorks } from "../hooks/usePersonalActions";
+import { ArtworkVersions } from "../hooks/useArtworkUrl";
+import { ArtworkStorage } from "./ArtworkStorage";
 import { AddWorkModal } from "./AddWorkModal";
 import { ManageLibrariesModal } from "./ManageLibrariesModal";
 import { AnalyticsAndShortcutsModal } from "./AnalyticsAndShortcutsModal";
@@ -30,6 +32,10 @@ export function AppLayout({
   setSearchQuery: (value: string) => void;
 }) {
   const [panel, setPanel] = useState<Panel>(null);
+  const [versions, setVersions] = useState(new Map<string, number>());
+  const markReady = (path: string) => {
+    setVersions(previous => new Map(previous).set(path, Date.now()));
+  };
   const close = () => setPanel(null);
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -136,6 +142,7 @@ export function AppLayout({
                     AI &amp; models
                   </button>
                 </div>
+                <ArtworkStorage onReady={markReady} />
                 <h3>Storage</h3>
                 {volumes.length === 0 && <p>No drives listed.</p>}
                 {volumes.map((drive) => (
@@ -173,7 +180,9 @@ export function AppLayout({
         </div>
       </header>
       <main className="site-main">
-        <Outlet />
+        <ArtworkVersions.Provider value={versions}>
+          <Outlet />
+        </ArtworkVersions.Provider>
       </main>
       <footer className="site-footer">
         <button onClick={() => setPanel("tools")}>
