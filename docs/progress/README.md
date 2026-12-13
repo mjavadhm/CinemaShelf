@@ -4,6 +4,8 @@ This directory documents the technical implementation plans, architectural decis
 
 ---
 
+See the [current roadmap](roadmap-v2.md) and [Phase 8.5 implementation plan](phase-8.5-plan.md) for catalog matching and fileless Letterboxd records.
+
 ## Phases Overview
 
 | Phase | Title | Implementation Plan | Walkthrough | Status |
