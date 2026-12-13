@@ -6,6 +6,7 @@ import { AppLayout } from './components/AppLayout';
 import { SimilarFilmsPage } from './pages/SimilarFilmsPage';
 import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
+import { MatchCenter } from "./pages/MatchCenter";
 import { MovieDetailsPage } from './pages/MovieDetailsPage';
 import { PersonDetailsPage } from './pages/PersonDetailsPage';
 import { WatchlistDownloadsPage } from './pages/WatchlistDownloadsPage';
@@ -38,6 +39,7 @@ export default function App() {
               <Route path="/" element={<HomePage />} />
               <Route path="/works/:id/similar" element={<SimilarFilmsPage />} />
               <Route path="/library" element={<LibraryPage searchQuery={searchQuery} clearSearch={() => setSearchQuery('')} />} />
+              <Route path="/matching" element={<MatchCenter />} />
               <Route path="/works/:id" element={<MovieDetailsPage />} />
               <Route path="/people/:id" element={<PersonDetailsPage />} />
               <Route path="/watchlist" element={<WatchlistDownloadsPage />} />

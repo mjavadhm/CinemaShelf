@@ -1,0 +1,114 @@
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { apiClient } from "../api/client";
+import { ingestWork, searchMetadata } from "../api/endpoints";
+import type { WorkType, ExternalSearchResult } from "../types/api";
+import "./series.css";
+
+type Target = { id?: number; title: string; year: number | null; work_type: WorkType };
+type Row = Target & {
+  file_id: number; work_id: number; path: string; current: string; current_year: number | null;
+  season: number | null; episodes: number[]; absolute: number | null; state: string;
+  evidence: {reason?: string; suggestion?: number; confidence?: number};
+};
+type Audit = {files: Row[]; targets: Target[]; undo_id: number | null};
+type Preview = {token: string; count: number; personal_stays_on: string[]};
+export function MatchCenter() {
+  const client = useQueryClient();
+  const audit = useQuery({queryKey:["matching"], queryFn:async ()=>(await apiClient.get<Audit>("/matching/proposals")).data});
+  const [filter,setFilter]=useState("attention");
+  const [search,setSearch]=useState("");
+  const [selected,setSelected]=useState<Row[]>([]);
+  const [target,setTarget]=useState<Target>({title:"",year:null,work_type:"SHOW"});
+  const [remote,setRemote]=useState<ExternalSearchResult[]>([]);
+  const [preview,setPreview]=useState<Preview>();
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState("");
+  const [page,setPage]=useState(0);
+  const files=audit.data?.files ?? [];
+  const visible=files.filter(f=>(filter==="all" || (filter==="attention" ? !["verified","locked"].includes(f.state) : filter===f.state))
+    && [f.path,f.current,f.title].join(" ").toLowerCase().includes(search.toLowerCase()));
+  function choose(rows:Row[]) {
+    setPreview(undefined);setRemote([]);setSelected(rows);
+    if(rows.length){
+      const {title,year,work_type}=rows[0];
+      setTarget({title,year,work_type});
+    }
+  }
+  async function act(fn:()=>Promise<void>){
+    setBusy(true);setMessage("");
+    try{await fn()}catch(err:any){setMessage(err.response?.data?.error?.message || "Check the selected files, season and episode numbers.")}
+    finally{setBusy(false)}
+  }
+  async function reload(){
+    choose([]); await client.invalidateQueries();setMessage("Catalog updated. Original files have not moved.");
+  }
+  const plan={...target,target_id:target.id,files:selected.map(row=>({file_id:row.file_id,...(target.work_type==="SHOW"?{season:row.season,episodes:row.episodes,absolute:row.absolute}:{})}))};
+  const update=(patch:Partial<Target>)=>{setTarget({...target,id:undefined,...patch});setPreview(undefined);setRemote([])};
+  const edit=(file:Row,patch:Partial<Row>)=>{
+    setPreview(undefined);
+    setSelected(selected.map(r=>r===file?{...r,...patch}:r));
+  };
+  return <section className="series-panel match">
+    <Link to="/library">← Library</Link>
+    <h1>Match Center</h1>
+    <p>Review local filenames and current matches. Changes require a preview. No files are moved or renamed.</p>
+    {message && <p role="status">{message}</p>}
+    {audit.isError && <p role="alert">Could not read the catalog. Check the database migration.</p>}
+    <fieldset disabled={busy}>
+      <div className="series-actions">
+        <button onClick={()=>void audit.refetch()}>Audit entire library</button>
+        {audit.data?.undo_id && <button onClick={()=>window.confirm("Undo the last match?") && void act(async()=>{await apiClient.post("/matching/changes/"+audit.data.undo_id+"/undo");await reload()})}>Undo last match</button>}
+      </div>
+      {selected.length>0 && <article>
+        <h2>Review {selected.length} files</h2>
+        <div className="series-actions">
+          <select aria-label="Type" value={target.work_type} onChange={e=>update({work_type:e.target.value as WorkType})}><option value="MOVIE">Movie</option><option value="SHOW">Series</option></select>
+          <input aria-label="Title" value={target.title} onChange={e=>update({title:e.target.value})}/>
+          <input aria-label="Year" type="number" placeholder="Year" value={target.year??""} onChange={e=>update({year:Number(e.target.value)||null})}/>
+          <button onClick={()=>void act(async()=>setRemote(await searchMetadata(target.title,target.year??undefined,target.work_type)))}>Search TMDB</button>
+        </div>
+        <select aria-label="Destination" value={target.id??""} onChange={e=>update(audit.data?.targets.find(t=>t.id===Number(e.target.value))??{})}>
+          <option value="">Create a local title</option>
+          {audit.data?.targets.filter(t=>t.work_type===target.work_type).map(t=><option key={t.id} value={t.id}>{t.title} · {t.year??"—"} · #{t.id}</option>)}
+        </select>
+        {remote.map(r=><button key={r.tmdb_id} onClick={()=>void act(async()=>{
+          const work=await ingestWork(r.tmdb_id,target.work_type);
+          await audit.refetch();update({title:work.title,year:work.release_year??null,id:work.id});
+        })}>Import metadata · {r.title} ({r.release_year}) #{r.tmdb_id}</button>)}
+        <div className="match-scroll">{selected.map(row=><div key={row.file_id} className="series-actions">
+          <span>{row.path} · {row.current} → {target.title}</span>
+          {target.work_type==="SHOW" && <>
+            <label>Season <input type="number" min={0} value={row.season??""} onChange={e=>edit(row,{season:e.target.value===""?null:Number(e.target.value)})}/></label>
+            <label>Episodes <input placeholder="1,2" defaultValue={row.episodes.join(",")} onChange={e=>edit(row,{episodes:e.target.value.split(",").map(Number)})}/></label>
+          </>}
+          <button onClick={()=>{setPreview(undefined);setSelected(selected.filter(x=>x!==row))}}>Remove</button>
+        </div>)}</div>
+        {preview ? <div>
+          <p>Link and lock {preview.count} files to {target.title} {target.id?"#"+target.id:"(new local title)"}. A database backup will be created.</p>
+          {preview.personal_stays_on.length>0 && <p role="alert">Personal history, ratings and lists stay on the original titles. Review them separately · {preview.personal_stays_on.join(", ")}</p>}
+          <button onClick={()=>void act(async()=>{await apiClient.post("/matching/apply",{...plan,token:preview.token});await reload()})}>Confirm & lock</button>
+        </div> : <button onClick={()=>void act(async()=>setPreview((await apiClient.post<Preview>("/matching/preview",plan)).data))}>Preview changes</button>}
+        <button onClick={()=>choose([])}>Cancel</button>
+      </article>}
+      <div className="series-actions">
+        <input placeholder="Search title or filename" value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}}/>
+        <select value={filter} onChange={e=>{setFilter(e.target.value);setPage(0)}}>{["attention","all","suspicious","review","unmatched","verified","locked"].map(k=><option key={k} value={k}>{k}</option>)}</select>
+        <span>{visible.length} files</span>
+        <button disabled={!page} onClick={()=>setPage(page-1)}>Previous</button>
+        <button disabled={(page+1)*30>=visible.length} onClick={()=>setPage(page+1)}>Next</button>
+      </div>
+      {visible.slice(page*30,page*30+30).map(f=><article key={f.file_id}>
+        <strong>{f.path}</strong> · {f.state}
+        <p><Link to={"/works/"+f.work_id}>{f.current} {f.current_year}</Link> → {f.title} {f.year} · {f.work_type} {f.season!=null?" S"+f.season+" E"+f.episodes.join(", "):""}</p>
+        <p>{f.evidence.reason} {f.evidence.suggestion && " · TMDB #"+f.evidence.suggestion}</p>
+        {f.state!=="locked" && <>
+          <button onClick={()=>{choose([f]);window.scrollTo(0,0)}}>Review</button>
+          {f.work_type==="SHOW" && <button onClick={()=>{choose(files.filter(x=>x.state!=="locked" && x.work_type===f.work_type && x.title===f.title && x.year===f.year));window.scrollTo(0,0)}}>Group by series</button>}
+        </>}
+        <button onClick={()=>void act(async()=>{await apiClient.put("/matching/locks/"+f.file_id,null,{params:{locked:f.state!=="locked"}});await reload()})}>{f.state==="locked"?"Unlock":"Keep & lock"}</button>
+      </article>)}
+    </fieldset>
+  </section>;
+}

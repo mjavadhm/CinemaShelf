@@ -32,7 +32,7 @@ class LibraryRepository:
             .outerjoin(MediaWork.library_item)
             .outerjoin(MediaWork.personal_record)
             .where(or_(
-                LibraryItem.id.is_not(None),
+                and_(LibraryItem.id.is_not(None), LibraryItem.status != LibraryItemStatus.ARCHIVED),
                 PersonalRecord.user_rating.is_not(None),
                 PersonalRecord.in_watchlist.is_(True),
             ))

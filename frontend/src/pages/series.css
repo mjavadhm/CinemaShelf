@@ -1,0 +1,16 @@
+.series-panel {color:var(--type); width:100%;margin:24px auto; font-size:14px; line-height:1.55}
+.series-panel.match {max-width:1080px;padding:0 12px}
+.series-panel h1,.series-panel h2 {font:700 28px var(--display);margin-block:14px}
+.series-panel h1 {font-size:38px}
+.series-panel a {color:var(--stock)}
+.series-panel article {background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-block:12px;overflow-wrap:anywhere}
+.series-panel p {color:var(--caption);margin-block:6px}
+.series-panel [role=alert] {color:#ffd39c}
+.series-panel button,.series-panel select,.series-panel input,.series-panel textarea {font-size:14px;max-width:100%;border-radius:9px;border:1px solid var(--line);padding:8px 12px;background:var(--ink);margin:3px}
+.series-panel button {color:var(--stock);font-weight:600}
+.series-panel button:hover:not(:disabled),.series-panel button[aria-pressed=true] {background:var(--stock);color:var(--ink)}
+.series-actions {display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.series-actions span {flex:1;min-width:130px;overflow-wrap:anywhere}
+.series-panel input[type=number],.match-scroll input {width:90px}
+.match-scroll {max-height:42vh;overflow:auto}
+.series-panel fieldset {min-width:0}

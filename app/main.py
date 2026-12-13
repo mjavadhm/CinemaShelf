@@ -14,6 +14,7 @@ from app.core.errors import ApplicationError
 from app.jobs.artwork import ArtworkQueue
 from app.modules.downloads.router import router as downloads_router
 from app.modules.integrations.router import router as integrations_router
+from app.modules.library.review_router import router as review_router
 from app.modules.library.router import router as library_router
 from app.modules.llm.router import router as llm_router
 from app.modules.metadata.router import router as metadata_router
@@ -90,6 +91,7 @@ def create_app() -> FastAPI:
     api_router = APIRouter(prefix="/api")
     api_router.include_router(metadata_router)
     api_router.include_router(library_router)
+    api_router.include_router(review_router)
     api_router.include_router(sources_router)
     api_router.include_router(playback_router)
     api_router.include_router(personal_router)

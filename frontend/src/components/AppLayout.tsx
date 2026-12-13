@@ -138,6 +138,7 @@ export function AppLayout({
                     <FolderOpen />
                     Libraries &amp; folders
                   </button>
+                  <button onClick={() => { close(); navigate("/matching"); }}><Search /> Match Center</button>
                   <button onClick={() => setPanel("artwork")}>
                     <Images />
                     Offline artwork
