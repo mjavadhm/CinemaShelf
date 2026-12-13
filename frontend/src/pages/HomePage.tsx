@@ -163,7 +163,7 @@ export function HomePage() {
                   : "No local copy"}
             </p>
             <div className="tonight-actions">
-              {pick.file ? (
+              {pick.file && pick.film.work.work_type !== "SHOW" ? (
                 <button
                   className="button-primary"
                   disabled={isOpening}
@@ -177,7 +177,7 @@ export function HomePage() {
                   className="button-primary"
                   to={`/works/${pick.film.work.id}`}
                 >
-                  Film details <ArrowUpRight size={15} />
+                  {pick.film.work.work_type === "SHOW" ? "Choose episode" : "Film details"} <ArrowUpRight size={15} />
                 </Link>
               )}
               {picks.length > 1 && (

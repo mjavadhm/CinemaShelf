@@ -90,6 +90,7 @@ export const LibraryPage: React.FC<{
   );
   const [resolutionFilter, setResolutionFilter] = useState<string>("ALL");
   const [copies, setCopies] = useState<CopyFilter>("ALL");
+  const [mediaType,setMediaType]=useState("ALL");
   const [selectedGenre, setSelectedGenre] = useState<string>("ALL");
   const [watchStatus, setWatchStatus] = useState<
     "ALL" | "WATCHED" | "UNWATCHED"
@@ -121,6 +122,7 @@ export const LibraryPage: React.FC<{
   } = useLibraryItems({
     libraryId: selectedLibraryId,
     search: searchQuery,
+    mediaType,
     genre: selectedGenre,
     resolution: resolutionFilter,
     copies,
@@ -134,6 +136,7 @@ export const LibraryPage: React.FC<{
 
   const hasActiveFilters =
     selectedLibraryId !== null ||
+    mediaType !== "ALL" ||
     selectedGenre !== "ALL" ||
     resolutionFilter !== "ALL" ||
     copies !== "ALL" ||
@@ -144,6 +147,7 @@ export const LibraryPage: React.FC<{
 
   const handleResetFilters = () => {
     setSelectedLibraryId(null);
+    setMediaType("ALL");
     setSelectedGenre("ALL");
     setResolutionFilter("ALL");
     setCopies("ALL");
@@ -179,6 +183,7 @@ export const LibraryPage: React.FC<{
           },
         ]
       : []),
+    ...(mediaType !== "ALL" ? [{key:"mediaType",label:mediaType==="SHOW"?"Series":"Movies",clear:()=>setMediaType("ALL")}] : []),
     ...(selectedGenre !== "ALL"
       ? [
           {
@@ -251,6 +256,7 @@ export const LibraryPage: React.FC<{
   }, [
     searchQuery,
     selectedLibraryId,
+    mediaType,
     selectedGenre,
     resolutionFilter,
     copies,
@@ -310,6 +316,7 @@ export const LibraryPage: React.FC<{
             id="filter-fields"
             className={`rail-fields ${filtersOpen ? "rail-fields-open" : ""}`}
           >
+            <label className="filter-field"><span>Type</span><select value={mediaType} onChange={e=>setMediaType(e.target.value)}><option value="ALL">Movies and series</option><option value="MOVIE">Movies</option><option value="SHOW">Series</option></select></label>
             <label className="filter-field" htmlFor="copies-filter">
               <span>Copies</span>
               <SelectField
@@ -659,7 +666,7 @@ export const LibraryPage: React.FC<{
                           <span>TMDB {movie.tmdb_rating.toFixed(1)}</span>
                         ) : null}
                       </div>
-                      <h3>{movie.title}</h3>
+                      <h3>{movie.work_type==="SHOW"?"Series · ":""}{movie.title}</h3>
                       {movie.original_title &&
                         movie.original_title.toLocaleLowerCase() !==
                           movie.title.toLocaleLowerCase() && (

@@ -1,6 +1,8 @@
 from pathlib import Path
+
 import pytest
 from sqlalchemy import select
+
 from app.core.config import get_settings
 from app.modules.library.models import (
     Library,
@@ -91,3 +93,229 @@ async def test_series_coverage(db_session, tmp_path, monkeypatch):
     assert len(show.seasons) == 3
     assert len(show.library_item.media_files) == 4
     assert sum(len(f.episode_ids) for f in db_session.scalars(select(MediaFile))) == 5
+
+
+def test_review_and_undo(db_session):
+    from app.modules.library.models import LibraryItem
+    from app.modules.library.review import MatchPlan, Review
+    from app.modules.personal.models import PersonalRecord
+
+    db = db_session
+    work = MediaWork(title="Incorrect", work_type=WorkType.MOVIE)
+    item = LibraryItem(work=work)
+    file = MediaFile(
+        library_item=item, file_name="Example.S01E02.mkv", file_path="/a.mkv"
+    )
+    db.add_all([file, PersonalRecord(work=work, user_rating=8)])
+    db.commit()
+    review = Review(db)
+    assert review.audit()["files"][0]["state"] == "suspicious"
+    plan = MatchPlan.model_validate(
+        {
+            "title": "Example",
+            "work_type": "SHOW",
+            "files": [{"file_id": file.id, "season": 1, "episodes": [2]}],
+        }
+    )
+    preview = review.preview(plan)
+    assert preview["personal_stays_on"] == ["Incorrect"]
+    plan.token = preview["token"]
+    result = review.apply(plan)
+    assert file.library_item.work.title == "Example" and file.episode_ids
+    assert work.personal_record.user_rating == 8
+    assert review.apply(plan) == result
+    review.undo(result["change_id"])
+    assert file.library_item == item and not file.episode_ids
+
+
+@pytest.mark.asyncio
+async def test_series_progress(db_session, tmp_path, monkeypatch):
+    from datetime import date
+
+    from app.core.errors import ApplicationError
+    from app.modules.library.episodes import episode_for
+    from app.modules.shows.downloads import plan
+    from app.modules.shows.schemas import DownloadBatch, PersonalEdit, WatchBatch
+    from app.modules.shows.service import Shows
+
+    show = await scan(db_session, tmp_path, monkeypatch)
+    service = Shows(db_session, show.id)
+    assert len(show.seasons) == 3, [(s.id, s.season_number) for s in show.seasons]
+    data = service.overview()
+    assert [s["number"] for s in data["seasons"]] == [1, 2, 0]
+    assert data["total"] == 3 and data["owned"] == 3
+    assert not data["complete_list"]
+    eid = data["next_episode_id"]
+    body = WatchBatch(ids=[eid, eid], watched_date=date.today())
+    body.token = service.watch(body, False)["token"]
+    result = service.watch(body, True)
+    with pytest.raises(ApplicationError):
+        service.watch(body, True)
+    service.edit(PersonalEdit(episode_id=eid, rating=8, notes="test"))
+    assert service.overview()["watched"] == 1
+    service.undo(result["change_id"])
+    info = service.overview()["seasons"][0]["episodes"][0]
+    assert info["rating"] == 8 and not info["watched"] and not info["history"]
+    ep = episode_for(db_session, show, 1, 3)
+    db_session.commit()
+    batch = DownloadBatch.model_validate(
+        {"entries": [{"episode_id": ep.id, "url": "https://example.org/e3.mkv"}]}
+    )
+    assert plan(service, batch, False)["token"]
+    batch.entries[0].episode_id = eid
+    with pytest.raises(ApplicationError):
+        plan(service, batch, False)
+
+
+@pytest.mark.asyncio
+async def test_resumable_review(db_session, tmp_path, monkeypatch):
+    from app.modules.library import runs
+    from app.modules.library.review import Review
+
+    show = await scan(db_session, tmp_path, monkeypatch)
+    Review(db_session).lock(show.library_item.media_files[0].id, True)
+    audit = runs.start(db_session)
+    assert audit["total"] == 3
+    rid = audit["id"]
+    runs.control(db_session, rid, "pause")
+    assert (await runs.step(db_session, rid, 0))["position"] == 0
+    runs.control(db_session, rid, "resume")
+    for pos in range(3):
+        audit = await runs.step(db_session, rid, pos)
+    assert audit["status"] == "done"
+    assert len(show.library_item.media_files) == 4
+    assert len(db_session.scalars(select(MediaWork)).all()) == 1
+
+
+@pytest.mark.asyncio
+async def test_ambiguous_titles_and_invalid_ai(db_session, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from app.modules.library.matching import Matcher
+    from app.modules.llm.service import LLMService
+    from app.modules.metadata.service import MetadataService
+
+    monkeypatch.setattr(get_settings(), "library_search_online", True)
+    monkeypatch.setattr(get_settings(), "library_match_mode", "smart")
+
+    async def lookup(*args):
+        return [
+            SimpleNamespace(
+                work_type="MOVIE",
+                tmdb_id=n,
+                title="Dune",
+                original_title=None,
+                release_year=y,
+            )
+            for n, y in enumerate([1984, 2021], 1)
+        ]
+
+    metadata = MetadataService(db_session)
+    monkeypatch.setattr(metadata, "search_external", lookup)
+    monkeypatch.setattr(
+        LLMService,
+        "call_with_failover",
+        lambda *a, **kw: (
+            {"selected_index": 4, "confidence": 99, "reason_fa": "x"},
+            None,
+        ),
+    )
+    matcher = Matcher(db_session, metadata)
+    path = tmp_path / "Dune.mkv"
+    work, evidence = await matcher.resolve(parse(path), path, WorkType.MOVIE, "test")
+    assert work.tmdb_id is None and not evidence.get("suggestion")
+    assert len(evidence["candidates"]) == 2 and matcher.calls == 1
+
+
+@pytest.mark.asyncio
+async def test_series_api_and_drive_states(db_session, tmp_path, monkeypatch):
+    from datetime import date, timedelta
+
+    import httpx
+
+    from app.adapters.metadata_providers.client import (
+        ExternalEpisode,
+        MetadataProvidersClient,
+    )
+    from app.core.database import get_db_session
+    from app.core.errors import ApplicationError
+    from app.main import create_app
+    from app.modules.shows.service import Shows
+
+    db = db_session
+    show = await scan(db, tmp_path, monkeypatch)
+    show.tmdb_id = 77
+    second = tmp_path / "second"
+    second.mkdir()
+    original = show.library_item.media_files[0].root
+    new = LibraryRoot(
+        library_id=original.library_id, label="second", mount_path=str(second)
+    )
+    db.add(new)
+    db.commit()
+    (second / "Dark.S01E01.2160p.mkv").write_bytes(b"fixture")
+    job = ScanJob(library_id=new.library_id, root_id=new.id)
+    db.add(job)
+    db.commit()
+    original.is_online = False
+    show.tmdb_id = None
+    db.commit()
+    await LibraryScanner(db).scan_root(new, job)
+    db.expire_all()
+    show.tmdb_id = 77
+    db.commit()
+    rows = [
+        ExternalEpisode(
+            season_number=1,
+            episode_number=n,
+            tmdb_episode_id=100 + n,
+            air_date=date.today() + timedelta(days=n - 3),
+        )
+        for n in range(1, 5)
+    ]
+
+    async def fetch(*args):
+        return rows
+
+    monkeypatch.setattr(MetadataProvidersClient, "fetch_season", fetch)
+    app = create_app()
+    app.dependency_overrides[get_db_session] = lambda: db
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        base = f"/api/shows/{show.id}"
+        assert (await client.post(base + "/seasons/1/refresh")).json() == {"updated": 4}
+        overview = (await client.get(base + "/overview")).json()
+        first = overview["seasons"][0]["episodes"]
+        assert (
+            first[0]["availability"] == "available"
+            and first[1]["availability"] == "offline"
+        )
+        assert first[3]["upcoming"] and overview["total"] == 4
+        assert len((await client.get("/api/library/catalogue")).json()) == 1
+        assert (
+            await client.patch(base + "/personal", json={"season": 1, "rating": 8})
+        ).is_success
+        assert (
+            await client.post(base + "/watch/preview", json={"ids": [first[3]["id"]]})
+        ).status_code == 409
+        body = {
+            "entries": [
+                {
+                    "episode_id": first[2]["id"],
+                    "url": "https://example.org/Dark.S01E03.mkv",
+                }
+            ],
+            "schedule": "night",
+        }
+        preview = (await client.post(base + "/downloads/preview", json=body)).json()
+        body["token"] = preview["token"]
+        response = await client.post(base + "/downloads/apply", json=body)
+        assert response.is_success, response.text
+        assert len(response.json()["tasks"]) == 1
+        assert (
+            await client.post(base + "/downloads/apply", json=body)
+        ).status_code == 409
+    rows[0].tmdb_episode_id = 999
+    with pytest.raises(ApplicationError):
+        await Shows(db, show.id).refresh(1)

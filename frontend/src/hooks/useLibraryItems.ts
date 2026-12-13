@@ -11,6 +11,7 @@ interface LibraryFilters {
   libraryId: number | null;
   search: string;
   genre: string;
+  mediaType: string;
   resolution: string;
   copies: CopyFilter;
   watchStatus: string;
@@ -48,6 +49,7 @@ export function useLibraryItems(filters: LibraryFilters) {
     libraryId,
     search,
     genre,
+    mediaType,
     resolution,
     copies,
     watchStatus,
@@ -70,6 +72,7 @@ export function useLibraryItems(filters: LibraryFilters) {
     const term = search.trim().toLowerCase();
     const rows = allItems.filter((film) => {
       const work = film.work;
+      if (mediaType !== "ALL" && mediaType !== work.work_type) return false;
       if (libraryId !== null && !film.library_ids.includes(libraryId))
         return false;
       if (
@@ -127,6 +130,7 @@ export function useLibraryItems(filters: LibraryFilters) {
     libraryId,
     search,
     genre,
+    mediaType,
     resolution,
     copies,
     watchStatus,

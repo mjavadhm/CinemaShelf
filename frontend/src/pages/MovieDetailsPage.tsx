@@ -1,3 +1,4 @@
+import { SeriesPanel } from "../components/SeriesPanel";
 import { useArtworkUrl } from "../hooks/useArtworkUrl";
 import React, { useLayoutEffect, useState } from "react";
 import { useNavigationType, useParams, Link } from "react-router-dom";
@@ -359,7 +360,7 @@ export const MovieDetailsPage: React.FC = () => {
               </div>
 
               {/* Letterboxd Rate Trigger Button */}
-              <button
+              {work.work_type === "MOVIE" && <button
                 type="button"
                 onClick={handleRateOnLetterboxd}
                 disabled={isSubmittingToLetterboxd || !currentRating}
@@ -376,7 +377,7 @@ export const MovieDetailsPage: React.FC = () => {
                   <Globe className="w-3 h-3" />
                 )}
                 <span> Save to Letterboxd </span>
-              </button>
+              </button>}
             </div>
 
             {letterboxdFeedback && (
@@ -394,7 +395,7 @@ export const MovieDetailsPage: React.FC = () => {
 
           {/* Primary Action Buttons */}
           <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-shelf-border">
-            {playableFile ? (
+            {work.work_type === "MOVIE" && playableFile ? (
               <button
                 onClick={handlePlayDirect}
                 disabled={isOpening}
@@ -433,7 +434,7 @@ export const MovieDetailsPage: React.FC = () => {
 
             <button
               type="button"
-              disabled={refresh.isPending}
+              disabled={!work.tmdb_id || refresh.isPending}
               onClick={() => refresh.mutate(work.id)}
               className="px-4 py-2.5 rounded-xl border border-shelf-border text-xs flex items-center gap-2 disabled:opacity-50"
             >
@@ -442,6 +443,7 @@ export const MovieDetailsPage: React.FC = () => {
             </button>
             {refresh.variables === work.id && refresh.isError && <span role="alert">Refresh failed. Try again online.</span>}
             {refresh.variables === work.id && refresh.isSuccess && <span role="status">Metadata refreshed.</span>}
+            {work.work_type === "MOVIE" ? <>
             <button
               onClick={handleDiscoverZarfilm}
               disabled={isDiscoveringReleases}
@@ -466,10 +468,12 @@ export const MovieDetailsPage: React.FC = () => {
                 <span> Correct movie match </span>
               </button>
             )}
+            </> : <Link to="/matching">Review series match</Link>}
           </div>
         </div>
       </div>
 
+      {work.work_type === "SHOW" && <SeriesPanel key={work.id} workId={work.id} onlineMetadata={!!work.tmdb_id} />}
       {libraryItem && work.work_type === "MOVIE" && (
         <ReleasePicker key={work.id} workId={work.id} releases={discoveredReleases ?? []}
           itemId={libraryItem.id} hasFiles={mediaFiles.length > 0} />
@@ -576,7 +580,7 @@ export const MovieDetailsPage: React.FC = () => {
       )}
 
       {/* Multi-File & Archive Versions Section */}
-      <section className="space-y-4">
+      {work.work_type === "MOVIE" && <section className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
             <HardDrive className="w-5 h-5 text-shelf-amber" />
@@ -688,7 +692,7 @@ export const MovieDetailsPage: React.FC = () => {
             ))}
           </div>
         )}
-      </section>
+      </section>}
 
       {/* Cast & Crew Section (Clickable linking to /people/:id) */}
       {(work.credits || []).length > 0 && (

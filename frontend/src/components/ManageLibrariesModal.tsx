@@ -206,6 +206,7 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
                       />
                       <span> TV series </span>
                     </label>
+                    <label><input type="radio" name="libType" value="MIXED" checked={newLibType === "MIXED"} onChange={()=>setNewLibType("MIXED")}/> Mixed </label>
                   </div>
                   <div className="flex gap-1.5 pt-1">
                     <button
@@ -272,7 +273,7 @@ export const ManageLibrariesModal: React.FC<Props> = ({ isOpen, onClose }) => {
                           (
                           {selectedLib.content_type === "SHOW"
                             ? "TV series"
-                            : "Movies"}
+                            : selectedLib.content_type === "MIXED" ? "Mixed" : "Movies"}
                           )
                         </span>
                       </h4>
