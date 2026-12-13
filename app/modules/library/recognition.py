@@ -14,7 +14,9 @@ MARK = re.compile(
     r"(?<!\w)(?:s(\d{1,3})\s*e|(\d{1,2})x)(\d{1,4})((?:\s*e\d{1,4})*|)(?:\s*-\s*e?(\d{1,4})(?!\w))?(?!\w)",
     re.IGNORECASE,
 )
-SEASON = re.compile(r"(?:season|s|فصل)\s*(\d{1,3})$|specials$", re.IGNORECASE)
+SEASON = re.compile(
+    r"(?<!\w)(?:season|s|فصل)\s*(\d{1,3})$|(?<!\w)specials$", re.IGNORECASE
+)
 YEAR = re.compile(r"(?<!\w)(?:18|19|20)\d{2}(?!\w)")
 
 

@@ -1,9 +1,9 @@
 import logging
 import os
-from pathlib import Path
 import re
 import shutil
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 import psutil
@@ -27,7 +27,6 @@ from app.modules.library.scanner import LibraryScanner
 from app.modules.library.schemas import (
     CatalogueFile,
     CatalogueFilm,
-    PersonalSummary,
     DirectoryBrowseResponse,
     DirectoryEntry,
     LibraryCreate,
@@ -36,6 +35,7 @@ from app.modules.library.schemas import (
     LibraryRootCreate,
     LibraryRootResponse,
     MediaFileCreate,
+    PersonalSummary,
     ScanJobResponse,
     StorageDriveShortcut,
     StorageVolumeResponse,
@@ -210,6 +210,7 @@ class LibraryService:
         )
         if file_data.episode_id is not None:
             from app.modules.metadata.models import MediaEpisode
+
             from .episodes import cover
             ep=self.session.get(MediaEpisode,file_data.episode_id)
             if not ep or ep.work_id!=item.work_id:
@@ -250,6 +251,9 @@ class LibraryService:
         """Rematch a LibraryItem and its associated media files to a different MediaWork."""
         item = self.get_item(item_id)
 
+        from app.modules.library.models import FileMatch
+        if work_type == WorkType.SHOW or any((m := self.session.get(FileMatch, f.id)) and m.locked for f in item.media_files):
+            raise ApplicationError("locked_match", "Use Match Center to review locked or series matches.", 409)
         if item.work.work_type==WorkType.SHOW or any(f.episode_ids for f in item.media_files):
             raise ApplicationError("series_match","Review episode links in Match Center",409)
         target_work = await self.metadata_service.get_or_ingest_work(
@@ -281,8 +285,9 @@ class LibraryService:
         item.work_id = target_work.id
 
         # Update LibraryMembership records
-        from app.modules.library.models import LibraryMembership
         from sqlalchemy import select
+
+        from app.modules.library.models import LibraryMembership
 
         memberships = self.session.scalars(
             select(LibraryMembership).where(LibraryMembership.work_id == old_work_id)

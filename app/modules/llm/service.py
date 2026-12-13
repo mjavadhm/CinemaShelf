@@ -265,6 +265,7 @@ class LLMService:
         active_models = list(self.repository.list_all_active_models())
         if agent_type == "LIBRARY_MATCH":
             from urllib.parse import urlparse
+
             from app.core.config import get_settings
             def local(model: LLMModel) -> bool:
                 return urlparse(model.provider.base_url).hostname in ("localhost","127.0.0.1","::1")

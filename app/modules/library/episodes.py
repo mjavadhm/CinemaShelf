@@ -13,7 +13,7 @@ def season_for(db: Session, work: MediaWork, number: int) -> MediaSeason:
         select(MediaSeason).filter_by(work_id=work.id, season_number=number)
     )
     if not season:
-        season = MediaSeason(work_id=work.id, season_number=number)
+        season = MediaSeason(work=work, season_number=number)
         db.add(season)
         db.flush()
     return season
@@ -30,8 +30,8 @@ def episode_for(db: Session, work: MediaWork, number: int, ep: int) -> MediaEpis
     )
     if not episode:
         episode = MediaEpisode(
-            work_id=work.id,
-            season_id=season.id,
+            work=work,
+            season=season,
             season_number=number,
             episode_number=ep,
         )

@@ -49,7 +49,6 @@ class Matcher:
     async def resolve(
         self, parsed: Parsed, path: Path, kind: WorkType, scope: str
     ) -> tuple[MediaWork, dict]:
-        cfg = get_settings()
         group = (
             kind,
             key(parsed.title),
@@ -68,6 +67,37 @@ class Matcher:
                 .where(MediaWork.release_year == parsed.year)
             )
         )
+        selected, evidence = await self.recommend(parsed, path, kind, local)
+        work = None
+        if isinstance(selected, MediaWork):
+            return selected, evidence
+        if selected:
+            try:
+                work = await self.meta.get_or_ingest_work(selected.tmdb_id, kind)
+                evidence["verified"] = True
+            except Exception:
+                self.db.rollback()
+                evidence["reason"] = "Metadata unavailable"
+        if not work:
+            stubs = [w for w in local if w.tmdb_id is None]
+            work = (
+                stubs[0]
+                if len(stubs) == 1 and (parsed.year or kind == WorkType.SHOW)
+                else None
+            )
+            if not work:
+                work = MediaWork(
+                    work_type=kind, title=parsed.title, release_year=parsed.year
+                )
+                self.db.add(work)
+                self.db.flush()
+        self.cache[group] = (work.id, evidence)
+        return work, evidence
+
+    async def recommend(
+        self, parsed: Parsed, path: Path, kind: WorkType, local: list[MediaWork]
+    ):
+        cfg = get_settings()
         evidence: dict = {
             "title": parsed.title,
             "year": parsed.year,
@@ -77,6 +107,7 @@ class Matcher:
         }
         if len(local) == 1 and parsed.year and local[0].tmdb_id:
             return local[0], {
+                "suggestion": local[0].tmdb_id,
                 **evidence,
                 "reason": "Local title and year",
                 "verified": True,
@@ -115,12 +146,12 @@ class Matcher:
         )
         selected = exact[0] if confident else None
         cards = [
-            dict(
-                title=c.title,
-                original=c.original_title,
-                year=c.release_year,
-                tmdb_id=c.tmdb_id,
-            )
+            {
+                "title": c.title,
+                "original": c.original_title,
+                "year": c.release_year,
+                "tmdb_id": c.tmdb_id,
+            }
             for c in candidates
         ]
         evidence["candidates"] = cards
@@ -182,26 +213,6 @@ class Matcher:
                 )
                 if selected and (idx is None or selected != candidates[idx]):
                     selected = None
-        work = None
         if selected:
-            try:
-                work = await self.meta.get_or_ingest_work(selected.tmdb_id, kind)
-                evidence["verified"] = True
-            except Exception:
-                self.db.rollback()
-                evidence["reason"] = "Metadata unavailable"
-        if not work:
-            stubs = [w for w in local if w.tmdb_id is None]
-            work = (
-                stubs[0]
-                if len(stubs) == 1 and (parsed.year or kind == WorkType.SHOW)
-                else None
-            )
-            if not work:
-                work = MediaWork(
-                    work_type=kind, title=parsed.title, release_year=parsed.year
-                )
-                self.db.add(work)
-                self.db.flush()
-        self.cache[group] = (work.id, evidence)
-        return work, evidence
+            evidence.setdefault("suggestion", selected.tmdb_id)
+        return selected, evidence

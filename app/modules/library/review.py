@@ -9,20 +9,21 @@ from uuid import uuid4
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
+
 from app.core.config import get_settings
 from app.core.errors import ApplicationError
-from app.modules.metadata.models import MediaWork, WorkType
+from app.modules.library.episodes import cover, episode_for
 from app.modules.library.models import (
     CatalogChange,
+    EpisodeAlias,
     FileMatch,
-    MediaFile,
     LibraryItem,
     LibraryItemStatus,
     LibraryMembership,
-    EpisodeAlias,
+    MediaFile,
 )
-from app.modules.library.episodes import cover, episode_for
-from app.modules.library.recognition import parse, key
+from app.modules.library.recognition import key, parse
+from app.modules.metadata.models import MediaWork, WorkType
 
 
 class Assignment(BaseModel):
@@ -112,31 +113,31 @@ class Review:
                 else "verified"
             )
             rows.append(
-                dict(
-                    file_id=f.id,
-                    name=f.file_name,
-                    path=f.relative_path or f.file_name,
-                    work_id=work.id,
-                    current=work.title,
-                    current_year=work.release_year,
-                    title=parsed.title,
-                    year=parsed.year,
-                    work_type=kind,
-                    season=parsed.season,
-                    episodes=list(parsed.episodes),
-                    absolute=parsed.absolute,
-                    state=state,
-                    evidence=m.evidence if m else {},
-                )
+                {
+                    "file_id": f.id,
+                    "name": f.file_name,
+                    "path": f.relative_path or f.file_name,
+                    "work_id": work.id,
+                    "current": work.title,
+                    "current_year": work.release_year,
+                    "title": parsed.title,
+                    "year": parsed.year,
+                    "work_type": kind,
+                    "season": parsed.season,
+                    "episodes": list(parsed.episodes),
+                    "absolute": parsed.absolute,
+                    "state": state,
+                    "evidence": m.evidence if m else {},
+                }
             )
         targets = [
-            dict(
-                id=w.id,
-                title=w.title,
-                year=w.release_year,
-                work_type=w.work_type.value,
-                tmdb_id=w.tmdb_id,
-            )
+            {
+                "id": w.id,
+                "title": w.title,
+                "year": w.release_year,
+                "work_type": w.work_type.value,
+                "tmdb_id": w.tmdb_id,
+            }
             for w in self.db.scalars(select(MediaWork).order_by(MediaWork.title))
         ]
         last = self.db.scalar(

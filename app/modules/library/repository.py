@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.modules.integrations.models import ExternalItemMapping, IntegrationProvider
 from app.modules.library.models import (
     Library,
     LibraryItem,
@@ -14,7 +15,6 @@ from app.modules.library.models import (
     MediaFile,
     ScanJob,
 )
-from app.modules.integrations.models import ExternalItemMapping, IntegrationProvider
 from app.modules.metadata.models import MediaWork, WorkCredit
 from app.modules.personal.models import PersonalRecord, WatchStatus
 

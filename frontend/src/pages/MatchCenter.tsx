@@ -1,3 +1,4 @@
+import { AuditRun } from "../components/AuditRun";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -33,7 +34,8 @@ export function MatchCenter() {
     setPreview(undefined);setRemote([]);setSelected(rows);
     if(rows.length){
       const {title,year,work_type}=rows[0];
-      setTarget({title,year,work_type});
+      const existing=audit.data?.targets.filter(t=>t.title===title && t.year===year && t.work_type===work_type);
+      setTarget(existing?.length===1?existing[0]:{title,year,work_type});
     }
   }
   async function act(fn:()=>Promise<void>){
@@ -56,9 +58,9 @@ export function MatchCenter() {
     <p>Review local filenames and current matches. Changes require a preview. No files are moved or renamed.</p>
     {message && <p role="status">{message}</p>}
     {audit.isError && <p role="alert">Could not read the catalog. Check the database migration.</p>}
-    <fieldset disabled={busy}>
+    <AuditRun/><fieldset disabled={busy}>
       <div className="series-actions">
-        <button onClick={()=>void audit.refetch()}>Audit entire library</button>
+        <button onClick={()=>void audit.refetch()}>Refresh local inventory</button>
         {audit.data?.undo_id && <button onClick={()=>window.confirm("Undo the last match?") && void act(async()=>{await apiClient.post("/matching/changes/"+audit.data.undo_id+"/undo");await reload()})}>Undo last match</button>}
       </div>
       {selected.length>0 && <article>

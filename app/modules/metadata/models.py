@@ -1,9 +1,9 @@
 """SQLAlchemy ORM models owned by the metadata module."""
 
 import enum
-from uuid import uuid4
 from datetime import date, datetime
 from typing import TYPE_CHECKING
+from uuid import uuid4
 
 from sqlalchemy import (
     Date,

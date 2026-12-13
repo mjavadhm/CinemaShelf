@@ -1,7 +1,7 @@
 """Typed external identities and episode coverage."""
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "ce821ab12001"
 down_revision = "71a0b7c301ad"
