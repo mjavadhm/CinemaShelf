@@ -258,7 +258,7 @@ async def test_series_api_and_drive_states(db_session, tmp_path, monkeypatch):
     db.add(job)
     db.commit()
     original.is_online = False
-    show.tmdb_id = None
+    show.release_year = 2017
     db.commit()
     await LibraryScanner(db).scan_root(new, job)
     db.expire_all()
@@ -370,3 +370,108 @@ def test_episode_history_transfer_and_undo(db_session):
         and log.review_text == "old review"
     )
     assert db.get(EpisodePersonal, eid) is None
+
+
+@pytest.mark.parametrize("shared", [False, True])
+def test_replace_wrong_metadata_preserves_downloads(db_session, tmp_path, shared):
+    from datetime import date
+
+    from app.core.errors import ApplicationError
+    from app.modules.library.models import LibraryItem
+    from app.modules.library.review import MatchPlan, Review
+    from app.modules.metadata.models import CreditType, Person, WorkCredit
+    from app.modules.sources.models import DownloadTask, DownloadTaskStatus
+
+    db = db_session
+    path = tmp_path / "Blade.Runner.2049.2017.mkv"
+    path.write_bytes(b"finished file")
+    poster = tmp_path / "poster.jpg"
+    poster.write_bytes(b"cached")
+    old = MediaWork(
+        title="Blade Runner",
+        release_date=date(1982, 1, 1),
+        work_type=WorkType.MOVIE,
+        tmdb_id=1,
+        poster_path="/old.jpg",
+        overview="Wrong synopsis",
+    )
+    person = Person(tmdb_person_id=4, name="Actor")
+    old.credits.append(
+        WorkCredit(
+            person=person, job="Actor", department="Acting", credit_type=CreditType.CAST
+        )
+    )
+    new = MediaWork(
+        title="Blade Runner 2049",
+        work_type=WorkType.MOVIE,
+        tmdb_id=2,
+        release_year=2017,
+        poster_path="/new.jpg",
+        overview="Correct synopsis",
+    )
+    item = LibraryItem(work=old)
+    file = MediaFile(library_item=item, file_name=path.name, file_path=str(path))
+    if shared:
+        db.add(
+            MediaFile(library_item=item, file_name="Other.mkv", file_path="/other.mkv")
+        )
+    dest = LibraryItem(work=new)
+    db.add_all([file, dest])
+    db.flush()
+    task = DownloadTask(
+        library_item=item,
+        status=DownloadTaskStatus.COMPLETED,
+        media_file_id=file.id,
+        result_path=str(path),
+        destination_dir=str(tmp_path),
+        import_status="IMPORTED",
+        downloaded_bytes=13,
+    )
+    db.add(task)
+    db.commit()
+    old_id = old.id
+    review = Review(db)
+    plan = MatchPlan.model_validate(
+        {
+            "title": new.title,
+            "year": 2017,
+            "work_type": "MOVIE",
+            "target_id": new.id,
+            "files": [{"file_id": file.id}],
+            "remove_unused": True,
+        }
+    )
+    preview = review.preview(plan)
+    assert (
+        next(f for f in review.audit()["files"] if f["file_id"] == file.id)["downloads"]
+        == 1
+    )
+    assert preview["artwork"]["missing"] == [{"kind": "Poster", "item_id": new.id}]
+    assert bool(preview["cleanup"]) != shared and preview["downloads"] == 1
+    plan.token = preview["token"]
+    task.status = DownloadTaskStatus.PAUSED
+    db.commit()
+    with pytest.raises(ApplicationError):
+        review.apply(plan)
+    task.status = DownloadTaskStatus.COMPLETED
+    db.commit()
+    result = review.apply(plan)
+    assert (
+        file.library_item.work.overview == "Correct synopsis"
+        and file.library_item.work.poster_path == "/new.jpg"
+    )
+    assert (db.get(MediaWork, old_id) is not None) == shared
+    assert (
+        task.library_item_id == dest.id
+        and task.media_file_id == file.id
+        and task.downloaded_bytes == 13
+    )
+    assert path.read_bytes() == b"finished file" and poster.read_bytes() == b"cached"
+    assert db.get(Person, person.id)
+    review.undo(result["change_id"])
+    restored = db.get(MediaWork, old_id)
+    assert (
+        restored.overview == "Wrong synopsis"
+        and restored.credits[0].person_id == person.id
+    )
+    assert task.library_item.work_id == old_id and file.library_item.work_id == old_id

@@ -14,3 +14,9 @@
 .series-panel input[type=number],.match-scroll input {width:90px}
 .match-scroll {max-height:42vh;overflow:auto}
 .series-panel fieldset {min-width:0}
+.match-comparison {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px}
+.match-comparison img {float:left;margin:6px 12px 4px 0;border-radius:6px}
+.match-comparison strong {display:block}
+.series-panel button:disabled {opacity:.5;cursor:default}
+.series-panel summary {cursor:pointer;padding:6px 0}
+.series-panel progress {width:min(380px,100%);accent-color:var(--stock)}

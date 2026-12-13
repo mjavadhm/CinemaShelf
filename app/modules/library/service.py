@@ -252,10 +252,24 @@ class LibraryService:
         item = self.get_item(item_id)
 
         from app.modules.library.models import FileMatch
-        if work_type == WorkType.SHOW or any((m := self.session.get(FileMatch, f.id)) and m.locked for f in item.media_files):
-            raise ApplicationError("locked_match", "Use Match Center to review locked or series matches.", 409)
-        if item.work.work_type==WorkType.SHOW or any(f.episode_ids for f in item.media_files):
-            raise ApplicationError("series_match","Review episode links in Match Center",409)
+        if item.work.work_type == work_type and item.work.tmdb_id == target_tmdb_id:
+            return item
+
+        if work_type == WorkType.SHOW or any(
+            (m := self.session.get(FileMatch, f.id)) and m.locked
+            for f in item.media_files
+        ):
+            raise ApplicationError(
+                "locked_match",
+                "Use Match Center to review locked or series matches.",
+                409,
+            )
+        if item.work.work_type == WorkType.SHOW or any(
+            f.episode_ids for f in item.media_files
+        ):
+            raise ApplicationError(
+                "series_match", "Review episode links in Match Center", 409
+            )
         target_work = await self.metadata_service.get_or_ingest_work(
             tmdb_id=target_tmdb_id,
             work_type=work_type,
@@ -265,60 +279,23 @@ class LibraryService:
         if old_work_id == target_work.id:
             return item
 
-        # Check if target work already has a LibraryItem
-        existing_target_item = self.repository.get_item_by_work_id(target_work.id)
+        from app.modules.library.review import Assignment, MatchPlan, Review
 
-        if existing_target_item is not None and existing_target_item.id != item.id:
-            # Move all media files to the existing target item
-            for mf in list(item.media_files):
-                mf.library_item_id = existing_target_item.id
-
-            if existing_target_item.status in (LibraryItemStatus.WANTED, LibraryItemStatus.DOWNLOADING):
-                existing_target_item.status = LibraryItemStatus.AVAILABLE
-
-            self.session.flush()
-            self.session.delete(item)
-            self.session.commit()
-            return self.get_item(existing_target_item.id)
-
-        # Otherwise, change this item's work_id to target_work.id
-        item.work_id = target_work.id
-
-        # Update LibraryMembership records
-        from sqlalchemy import select
-
-        from app.modules.library.models import LibraryMembership
-
-        memberships = self.session.scalars(
-            select(LibraryMembership).where(LibraryMembership.work_id == old_work_id)
-        ).all()
-        for m in memberships:
-            existing_m = self.session.scalars(
-                select(LibraryMembership).where(
-                    LibraryMembership.library_id == m.library_id,
-                    LibraryMembership.work_id == target_work.id,
-                )
-            ).first()
-            if not existing_m:
-                m.work_id = target_work.id
-            else:
-                self.session.delete(m)
-
-        # Transfer personal record if target doesn't have one
-        from app.modules.personal.models import PersonalRecord
-
-        old_pr = self.session.scalars(
-            select(PersonalRecord).where(PersonalRecord.work_id == old_work_id)
-        ).first()
-        target_pr = self.session.scalars(
-            select(PersonalRecord).where(PersonalRecord.work_id == target_work.id)
-        ).first()
-
-        if old_pr and not target_pr:
-            old_pr.work_id = target_work.id
-
-        self.session.commit()
-        return self.get_item(item.id)
+        if not item.media_files:
+            raise ApplicationError(
+                "no_match_files", "Select a title with a local file", 409
+            )
+        review = Review(self.session)
+        plan = MatchPlan(
+            target_id=target_work.id,
+            title=target_work.title,
+            year=target_work.release_year,
+            work_type=work_type,
+            files=[Assignment(file_id=f.id) for f in item.media_files],
+        )
+        plan.token = review.preview(plan)["token"]
+        result = review.apply(plan)
+        return self.get_item_by_work_id(result["work_id"])
 
     @staticmethod
     def _discover_system_drives() -> list[StorageDriveShortcut]:

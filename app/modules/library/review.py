@@ -8,7 +8,8 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field
 from sqlalchemy import select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.config import get_settings
 from app.core.errors import ApplicationError
@@ -26,6 +27,7 @@ from app.modules.library.recognition import key, parse
 from app.modules.metadata.models import MediaEpisode, MediaWork, WorkType
 
 from . import history_transfer as history
+from . import replacement
 
 
 class Assignment(BaseModel):
@@ -36,6 +38,7 @@ class Assignment(BaseModel):
 
 
 class MatchPlan(BaseModel):
+    remove_unused: bool = False
     transfer_history: bool = False
     target_id: int | None = None
     title: str = Field(min_length=1, max_length=500)
@@ -81,12 +84,50 @@ class Review:
     def __init__(self, db: Session):
         self.db = db
 
+    def artwork(self, work_id: int):
+        from app.modules.metadata.service import artwork_cache
+
+        work = self.db.get(MediaWork, work_id)
+        if not work:
+            conflict("Work no longer available")
+        cache = artwork_cache()
+        paths = {}
+
+        def add(kind, item_id, path):
+            if path and cache.paths(path):
+                paths.setdefault(cache.paths(path), (kind, item_id, path))
+
+        add("Poster", work.id, work.poster_path)
+        add("Backdrop", work.id, work.backdrop_path)
+        for season in work.seasons:
+            add("Season", season.id, season.poster_path)
+        for episode in work.episodes:
+            add("Episode", episode.id, episode.still_path)
+        for credit in work.credits:
+            add("Portrait", credit.person_id, credit.person.profile_path)
+        missing = [
+            {"kind": kind, "item_id": item_id}
+            for kind, item_id, path in paths.values()
+            if not cache.ready(path)
+        ]
+        return {
+            "total": len(paths),
+            "ready": len(paths) - len(missing),
+            "missing": missing,
+        }
+
     def audit(self):
         matches = {m.file_id: m for m in self.db.scalars(select(FileMatch))}
         rows = []
         stmt = (
             select(MediaFile)
-            .options(joinedload(MediaFile.library_item).joinedload(LibraryItem.work))
+            .options(
+                joinedload(MediaFile.library_item).joinedload(LibraryItem.work),
+                joinedload(MediaFile.library_item).selectinload(
+                    LibraryItem.download_tasks
+                ),
+                selectinload(MediaFile.coverage),
+            )
             .order_by(MediaFile.id)
         )
         for f in self.db.scalars(stmt):
@@ -121,6 +162,7 @@ class Review:
                     "name": f.file_name,
                     "path": f.relative_path or f.file_name,
                     "work_id": work.id,
+                    "downloads": len(replacement.linked(f)),
                     "current": work.title,
                     "current_year": work.release_year,
                     "title": parsed.title,
@@ -140,6 +182,8 @@ class Review:
                 "year": w.release_year,
                 "work_type": w.work_type.value,
                 "tmdb_id": w.tmdb_id,
+                "poster": w.poster_path,
+                "overview": (w.overview or "")[:320],
             }
             for w in self.db.scalars(select(MediaWork).order_by(MediaWork.title))
         ]
@@ -168,7 +212,7 @@ class Review:
             if not f:
                 conflict("File changed")
             item = f.library_item
-            if any(task.active_key for task in item.download_tasks):
+            if replacement.busy(item):
                 conflict("Finish active downloads first")
             m = self.db.get(FileMatch, i)
             rows.append(
@@ -183,6 +227,7 @@ class Review:
                     "state": m.state if m else None,
                     "evidence": m.evidence if m else {},
                     "status": item.status.value,
+                    "downloads": replacement.links(f),
                     "siblings": sorted(x.id for x in item.media_files),
                 }
             )
@@ -200,11 +245,7 @@ class Review:
             or target.release_year != plan.year
         ):
             conflict("Target changed. Select again.")
-        if (
-            target
-            and target.library_item
-            and any(t.active_key for t in target.library_item.download_tasks)
-        ):
+        if target and target.library_item and replacement.busy(target.library_item):
             conflict("Target has active downloads")
         for a in plan.files:
             if plan.work_type == WorkType.SHOW:
@@ -257,15 +298,33 @@ class Review:
                     if dest:
                         history.empty_destination(self.db, dest)
                 transfers[a.file_id] = history.snapshot(source)
+        cleanup = {}
+        if plan.remove_unused and target and target.tmdb_id:
+            for item_id in sorted({r["item"] for r in rows}):
+                item = self.db.get(LibraryItem, item_id)
+                if item.work_id != target.id and replacement.removable(
+                    self.db, item, set(ids)
+                ):
+                    cleanup[item.id] = item.work.title
         token = digest(
-            [plan.model_dump(exclude={"token"}), rows, sorted(warnings), transfers]
+            [
+                plan.model_dump(exclude={"token"}),
+                rows,
+                sorted(warnings),
+                transfers,
+                cleanup,
+                target.local_uid if target else None,
+            ]
         )
         return {
             "token": token,
             "count": len(ids),
             "personal_stays_on": warnings,
             "transfers": list(transfers),
+            "cleanup": cleanup,
+            "downloads": sum(len(r["downloads"]) for r in rows),
             "target": plan.title,
+            "artwork": self.artwork(target.id) if target else None,
         }
 
     def apply(self, plan: MatchPlan):
@@ -281,9 +340,13 @@ class Review:
         backup(self.db)
         self.db.rollback()
         self.db.connection().exec_driver_sql("BEGIN IMMEDIATE")
-        if self.preview(plan)["token"] != plan.token:
+        checked = self.preview(plan)
+        if checked["token"] != plan.token:
             conflict("Preview has expired")
-        transfers = self.preview(plan)["transfers"]
+        transfers = checked["transfers"]
+        archives = [
+            replacement.capture(self.db.get(LibraryItem, i)) for i in checked["cleanup"]
+        ]
         moved = []
         ids = [a.file_id for a in plan.files]
         before = self.snapshot(ids)
@@ -323,6 +386,7 @@ class Review:
                     aliases.append([work.id, a.absolute])
             if a.file_id in transfers:
                 moved.append(history.transfer(self.db, f.library_item.work, mapped[0]))
+            replacement.move(self.db, f, target, mapped)
             cover(f, mapped)
             f.library_item = target
             if f.root_id and not self.db.scalar(
@@ -345,9 +409,24 @@ class Review:
             if not src.media_files:
                 src.status = LibraryItemStatus.ARCHIVED
         self.db.flush()
+        for archive in archives:
+            item = self.db.get(LibraryItem, archive["item"]["id"])
+            if (
+                item.media_files
+                or item.download_tasks
+                or not replacement.removable(self.db, item, set())
+            ):
+                conflict("Old metadata still has dependents")
+            self.db.delete(item.work)
+        self.db.flush()
         event = CatalogChange(
             action="match",
-            before={"rows": before, "token": plan.token, "target_status": old_status},
+            before={
+                "rows": before,
+                "token": plan.token,
+                "target_status": old_status,
+                "archives": archives,
+            },
             after={
                 "work_id": work.id,
                 "rows": self.snapshot(ids),
@@ -368,17 +447,24 @@ class Review:
         if self.snapshot([r["id"] for r in before]) != event.after["rows"]:
             conflict("The files have changed since confirmation")
         target = self.db.get(MediaWork, event.after["work_id"]).library_item
+        if replacement.busy(target):
+            conflict("Wait for active downloads")
+        try:
+            for archive in event.before.get("archives", []):
+                replacement.restore(self.db, archive)
+        except IntegrityError:
+            self.db.rollback()
+            conflict(
+                "Metadata has been reused. Restore the verified backup separately."
+            )
         target.status = LibraryItemStatus(event.before["target_status"])
         for row in before:
             src = self.db.get(LibraryItem, row["item"])
-            if (
-                not src
-                or src.work_id != row["work"]
-                or any(t.active_key for t in src.download_tasks)
-            ):
+            if not src or src.work_id != row["work"] or replacement.busy(src):
                 conflict("Original item changed")
             src.status = LibraryItemStatus(row["status"])
             f = self.db.get(MediaFile, row["id"])
+            replacement.revert(self.db, src, row.get("downloads", []))
             f.library_item = src
             cover(f, row["episodes"])
             m = self.db.get(FileMatch, row["id"])
