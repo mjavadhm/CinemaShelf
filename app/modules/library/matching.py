@@ -4,10 +4,13 @@ import asyncio
 import json
 from pathlib import Path
 
+from httpx import HTTPError
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.errors import ApplicationError
 from app.modules.library.recognition import Parsed, key
 from app.modules.llm.service import LLMService
 from app.modules.metadata.models import MediaWork, WorkType
@@ -60,13 +63,10 @@ class Matcher:
             existing = self.db.get(MediaWork, identity)
             if existing:
                 return existing, evidence
-        local = list(
-            self.db.scalars(
-                select(MediaWork)
-                .filter_by(work_type=kind, title=parsed.title)
-                .where(MediaWork.release_year == parsed.year)
-            )
-        )
+        query = select(MediaWork).filter_by(work_type=kind, title=parsed.title)
+        if parsed.year or kind != WorkType.SHOW:
+            query = query.where(MediaWork.release_year == parsed.year)
+        local = list(self.db.scalars(query))
         selected, evidence = await self.recommend(parsed, path, kind, local)
         work = None
         if isinstance(selected, MediaWork):
@@ -75,10 +75,30 @@ class Matcher:
             try:
                 work = await self.meta.get_or_ingest_work(selected.tmdb_id, kind)
                 evidence["verified"] = True
-            except Exception:
+            except (
+                ApplicationError,
+                HTTPError,
+                SQLAlchemyError,
+                OSError,
+                ValueError,
+                RuntimeError,
+                KeyError,
+                TypeError,
+            ):
                 self.db.rollback()
                 evidence["reason"] = "Metadata unavailable"
         if not work:
+            if (
+                kind == WorkType.SHOW
+                and len(local) == 1
+                and local[0].tmdb_id
+                and not evidence["candidates"]
+                and parsed.episodes
+                and not parsed.conflict
+            ):
+                evidence["reason"] = "Local series title only. Confirm the match."
+                self.cache[group] = (local[0].id, evidence)
+                return local[0], evidence
             stubs = [w for w in local if w.tmdb_id is None]
             work = (
                 stubs[0]
@@ -122,7 +142,16 @@ class Matcher:
             for title, year in queries:
                 try:
                     results = await self.meta.search_external(title, year, kind)
-                except Exception:
+                except (
+                    ApplicationError,
+                    HTTPError,
+                    SQLAlchemyError,
+                    OSError,
+                    ValueError,
+                    RuntimeError,
+                    KeyError,
+                    TypeError,
+                ):
                     break
                 for candidate in results[:8]:
                     if candidate.work_type == kind.value:
@@ -202,7 +231,16 @@ class Matcher:
 
             try:
                 result = await asyncio.to_thread(decide)
-            except Exception:
+            except (
+                ApplicationError,
+                HTTPError,
+                SQLAlchemyError,
+                OSError,
+                ValueError,
+                RuntimeError,
+                KeyError,
+                TypeError,
+            ):
                 result = None
             if result and valid(result):
                 idx = result["selected_index"]

@@ -180,6 +180,7 @@ def test_full_library_crud_lifecycle(client: TestClient) -> None:
 
 def test_rematch_library_item_endpoint(client: TestClient, mock_provider: AsyncMock) -> None:
     """Verify rematching a library item re-identifies work and transfers files."""
+    original = mock_provider.fetch_details.return_value
     # Mocking target details for another film
     mock_provider.fetch_details.return_value = ExternalWorkDetails(
         tmdb_id=27205,
@@ -191,6 +192,7 @@ def test_rematch_library_item_endpoint(client: TestClient, mock_provider: AsyncM
         credits=[],
     )
 
+    mock_provider.fetch_details.side_effect = [original, mock_provider.fetch_details.return_value]
     # Ingest original work (157336) and add to library
     ingest_resp = client.post("/metadata/ingest", json={"tmdb_id": 157336, "work_type": "MOVIE"})
     work_id = ingest_resp.json()["id"]

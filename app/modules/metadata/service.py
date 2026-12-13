@@ -71,6 +71,10 @@ class MetadataService:
 
         details = await self.provider.fetch_details(tmdb_id, work_type=work_type.value)
 
+        if details.tmdb_id != tmdb_id or details.work_type != work_type.value:
+            raise ApplicationError(
+                "provider_mismatch", "Unexpected work returned by provider", 502
+            )
         # 1. Instantiate MediaWork
         work = MediaWork(
             work_type=work_type,
@@ -287,7 +291,9 @@ class MetadataService:
     async def refresh_work(self, work_id: int) -> MediaWork:
         work = self.get_work(work_id)
         if work.tmdb_id is None:
-            raise ApplicationError("local_work","Match this local title before refreshing metadata",409)
+            raise ApplicationError(
+                "local_work", "Match this local title before refreshing metadata", 409
+            )
         details = await self.provider.fetch_details(
             work.tmdb_id, work_type=work.work_type.value
         )
@@ -316,6 +322,30 @@ class MetadataService:
             value = getattr(details, field)
             if value is not None and value != "":
                 setattr(work, field, value)
+        if work.work_type == WorkType.SHOW:
+            from app.modules.library.episodes import season_for
+
+            for incoming in details.seasons:
+                season = season_for(self.session, work, incoming.season_number)
+                if (
+                    season.tmdb_season_id
+                    and incoming.tmdb_season_id
+                    and season.tmdb_season_id != incoming.tmdb_season_id
+                ):
+                    raise ApplicationError(
+                        "season_conflict", "Review changed season numbering first", 409
+                    )
+                for field in (
+                    "tmdb_season_id",
+                    "title",
+                    "overview",
+                    "poster_path",
+                    "air_date",
+                    "episode_count",
+                ):
+                    value = getattr(incoming, field)
+                    if value is not None:
+                        setattr(season, field, value)
         portraits = {
             c.tmdb_person_id: c.profile_path for c in details.credits if c.profile_path
         }
