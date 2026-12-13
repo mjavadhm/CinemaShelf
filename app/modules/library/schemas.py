@@ -25,6 +25,7 @@ class MediaFileCreate(BaseModel):
 
 
 class MediaFileResponse(BaseModel):
+    episode_ids: list[int] = Field(default_factory=list)
     """Schema for returning media file details."""
 
     model_config = ConfigDict(from_attributes=True)

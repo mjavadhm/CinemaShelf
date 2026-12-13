@@ -1,18 +1,20 @@
 """Filesystem scanner for discovering and cataloging media files into libraries."""
 
-from datetime import UTC, datetime
 import logging
 import os
-from pathlib import Path
 import re
 import shutil
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.library.models import (
-    Library,
+    EpisodeAlias,
+    FileMatch,
+    LibraryContentType,
     LibraryItem,
     LibraryItemStatus,
     LibraryMembership,
@@ -20,8 +22,12 @@ from app.modules.library.models import (
     MediaFile,
     ScanJob,
 )
-from app.modules.metadata.models import MediaWork, WorkType
+from app.modules.metadata.models import WorkType
 from app.modules.metadata.service import MetadataService
+
+from .episodes import cover, episode_for
+from .matching import Matcher
+from .recognition import parse, title_year
 
 logger = logging.getLogger(__name__)
 
@@ -41,38 +47,29 @@ def parse_movie_filename(file_name: str) -> tuple[str, int | None, dict[str, Any
     # Replace underscores and dots with spaces
     normalized = stem.replace("_", " ").replace(".", " ")
 
-    # Extract 4-digit release year (1900-2099)
-    year: int | None = None
-    title = normalized
-    year_match = re.search(r"\b(18|19|20)\d{2}\b", normalized)
-    if year_match:
-        year = int(year_match.group(0))
-        title = normalized[: year_match.start()].strip(" .-")
-    else:
-        # Fallback if no year: clean common tags
-        title = re.sub(
-            r"\b(1080p|720p|2160p|4k|bluray|web-dl|webrip|x265|x264|hevc)\b.*$",
-            "",
-            normalized,
-            flags=re.IGNORECASE,
-        ).strip(" .-")
-
-    if not title:
-        title = stem
+    title, year = title_year(normalized)
 
     # Extract technical specs
     resolution: str | None = None
     res_match = re.search(r"\b(2160p|4k|1080p|720p|480p)\b", normalized, re.IGNORECASE)
     if res_match:
-        resolution = res_match.group(0).upper() if res_match.group(0).lower() == "4k" else res_match.group(0).lower()
+        resolution = (
+            res_match.group(0).upper()
+            if res_match.group(0).lower() == "4k"
+            else res_match.group(0).lower()
+        )
 
     video_codec: str | None = None
-    codec_match = re.search(r"\b(x265|h265|hevc|x264|h264|avc)\b", normalized, re.IGNORECASE)
+    codec_match = re.search(
+        r"\b(x265|h265|hevc|x264|h264|avc)\b", normalized, re.IGNORECASE
+    )
     if codec_match:
         video_codec = codec_match.group(0).lower()
 
     source_type: str | None = None
-    source_match = re.search(r"\b(bluray|web-dl|webrip|hdtv|dvdrip|remux)\b", normalized, re.IGNORECASE)
+    source_match = re.search(
+        r"\b(bluray|web-dl|webrip|hdtv|dvdrip|remux)\b", normalized, re.IGNORECASE
+    )
     if source_match:
         source_type = source_match.group(0)
 
@@ -116,19 +113,26 @@ def find_adjacent_subtitles(video_path: Path) -> list[str]:
 class LibraryScanner:
     """Orchestrates recursive folder scanning, metadata matching, and file registration."""
 
-    def __init__(self, session: Session, metadata_service: MetadataService | None = None) -> None:
+    def __init__(
+        self, session: Session, metadata_service: MetadataService | None = None
+    ) -> None:
         self.session = session
         self.metadata_service = metadata_service or MetadataService(session)
 
+        self.matcher = Matcher(self.session, self.metadata_service)
+
     async def scan_root(self, root: LibraryRoot, job: ScanJob) -> ScanJob:
         """Execute a full scan over a LibraryRoot directory."""
+        self.job_id = job.id
         mount_path = Path(root.mount_path)
 
         # 1. Check drive online status
         if not mount_path.exists():
             root.is_online = False
             job.status = "FAILED"
-            job.error_message = f"مسیر ریشه در دسترس نیست یا درایو قطع شده است: {root.mount_path}"
+            job.error_message = (
+                f"مسیر ریشه در دسترس نیست یا درایو قطع شده است: {root.mount_path}"
+            )
             job.completed_at = datetime.now(UTC)
             self.session.commit()
             logger.warning("Storage root %s is offline", root.mount_path)
@@ -156,7 +160,13 @@ class LibraryScanner:
                     if any(k in fname.lower() for k in SAMPLE_KEYWORDS):
                         continue
                     try:
-                        if file_path.stat().st_size < 150 * 1024 * 1024:
+                        if (
+                            file_path.stat().st_size < 150 * 1024 * 1024
+                            and not parse(
+                                file_path,
+                                root.library.content_type == LibraryContentType.SHOW,
+                            ).series
+                        ):
                             continue
                     except OSError:
                         continue
@@ -175,12 +185,19 @@ class LibraryScanner:
                     seen_file_ids.add(media_file.id)
                     job.files_imported += 1
             except Exception as exc:
+                self.session.rollback()
+                self.matcher.cache.clear()
                 logger.error("Error processing video file %s: %s", video_path, exc)
                 job.files_unmatched += 1
 
             self.session.commit()
 
         # 4. Check for missing files: existing files on this root that were not discovered
+        if not mount_path.is_dir():
+            root.is_online = False
+            job.status = "FAILED"
+            self.session.commit()
+            return job
         existing_stmt = select(MediaFile).where(MediaFile.root_id == root.id)
         existing_files = self.session.scalars(existing_stmt).all()
         for mf in existing_files:
@@ -188,7 +205,9 @@ class LibraryScanner:
                 if not os.path.exists(mf.file_path):
                     mf.is_missing = True
                     # If all files of this item are missing, mark item MISSING
-                    if mf.library_item and all(f.is_missing for f in mf.library_item.media_files):
+                    if mf.library_item and all(
+                        f.is_missing for f in mf.library_item.media_files
+                    ):
                         mf.library_item.status = LibraryItemStatus.MISSING
 
         root.last_scanned_at = datetime.now(UTC)
@@ -197,16 +216,22 @@ class LibraryScanner:
         self.session.commit()
         return job
 
-    async def _process_video_file(self, root: LibraryRoot, file_path: Path) -> MediaFile | None:
+    async def _process_video_file(
+        self, root: LibraryRoot, file_path: Path
+    ) -> MediaFile | None:
         """Process an individual video file, resolving or matching its MediaWork."""
         abs_str = str(file_path.resolve())
         rel_str = str(file_path.resolve().relative_to(Path(root.mount_path).resolve()))
         file_name = file_path.name
         file_size = file_path.stat().st_size
 
-        parsed_title, parsed_year, specs = parse_movie_filename(file_name)
+        _, _, specs = parse_movie_filename(file_name)
         subs = find_adjacent_subtitles(file_path)
-        has_soft_sub = len(subs) > 0 or "softsub" in file_name.lower() or "sub" in file_name.lower()
+        has_soft_sub = (
+            len(subs) > 0
+            or "softsub" in file_name.lower()
+            or "sub" in file_name.lower()
+        )
 
         # Check if MediaFile already exists
         stmt = select(MediaFile).where(
@@ -229,9 +254,36 @@ class LibraryScanner:
             return existing_mf
 
         # Find or create MediaWork
-        work = await self._find_or_create_work(parsed_title, parsed_year)
-        if not work:
-            return None
+        hint = root.library.content_type
+        parsed = parse(file_path, hint == LibraryContentType.SHOW)
+        kind = (
+            WorkType.SHOW
+            if parsed.series or hint == LibraryContentType.SHOW
+            else WorkType.MOVIE
+        )
+        conflict = parsed.conflict or (
+            hint == LibraryContentType.MOVIE and parsed.series
+        )
+        directory = (
+            file_path.parent.parent
+            if parsed.season is not None
+            and re.search(r"(?i)^(season|s)\s*\d+$", file_path.parent.name)
+            else file_path.parent
+        )
+        work, evidence = await self.matcher.resolve(
+            parsed, file_path, kind, str(directory)
+        )
+        ids = []
+        if parsed.absolute:
+            alias = self.session.get(EpisodeAlias, (work.id, parsed.absolute))
+            if alias:
+                ids = [alias.episode_id]
+                conflict = False
+        elif parsed.season is not None and not parsed.conflict:
+            ids = [
+                episode_for(self.session, work, parsed.season, n).id
+                for n in parsed.episodes
+            ]
 
         # Ensure LibraryItem exists
         lib_item = self.session.scalars(
@@ -279,52 +331,34 @@ class LibraryScanner:
             is_missing=False,
             last_verified_at=datetime.now(UTC),
         )
+        cover(mf, ids)
         self.session.add(mf)
         self.session.flush()
-        return mf
-
-    async def _find_or_create_work(self, title: str, year: int | None) -> MediaWork:
-        """Find work in local database or search TMDB metadata provider."""
-        # Check local DB by title and year
-        query = select(MediaWork).where(MediaWork.title.ilike(title))
-        if year:
-            query = query.where(MediaWork.release_year == year)
-        work = self.session.scalars(query).first()
-        if work:
-            return work
-
-        # Try TMDB search
-        try:
-            results = await self.metadata_service.search_external(
-                query=title,
-                release_year=year,
-                work_type=WorkType.MOVIE,
-            )
-            if results:
-                top_result = results[0]
-                work = await self.metadata_service.get_or_ingest_work(
-                    tmdb_id=top_result.tmdb_id,
-                    work_type=WorkType.MOVIE,
-                )
-                return work
-        except Exception as exc:
-            logger.warning("External metadata search failed for '%s': %s", title, exc)
-
-        # Fallback: create stub MediaWork locally so user still sees the film on their shelf
-        fallback_tmdb_id = -abs(hash(f"{title}_{year or 0}")) % 1_000_000_000
-        existing_stub = self.session.scalars(
-            select(MediaWork).where(MediaWork.tmdb_id == fallback_tmdb_id)
-        ).first()
-        if existing_stub:
-            return existing_stub
-
-        work = MediaWork(
-            work_type=WorkType.MOVIE,
-            tmdb_id=fallback_tmdb_id,
-            title=title,
-            original_title=title,
-            release_year=year,
+        state = (
+            "review"
+            if conflict
+            else "verified"
+            if evidence.get("verified")
+            else "unmatched"
         )
-        self.session.add(work)
-        self.session.flush()
-        return work
+        self.session.add(
+            FileMatch(
+                file_id=mf.id,
+                state=state,
+                evidence={
+                    **evidence,
+                    "episodes": list(parsed.episodes),
+                    "season": parsed.season,
+                    "absolute": parsed.absolute,
+                },
+            )
+        )
+        if state != "verified":
+            job_state = (
+                self.session.get(ScanJob, self.job_id)
+                if hasattr(self, "job_id")
+                else None
+            )
+            if job_state:
+                job_state.files_unmatched += 1
+        return mf

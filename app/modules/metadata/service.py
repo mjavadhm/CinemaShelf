@@ -65,7 +65,7 @@ class MetadataService:
         work_type: WorkType = WorkType.MOVIE,
     ) -> MediaWork:
         """Find existing MediaWork or fetch and persist from external provider."""
-        existing = self.repository.get_work_by_tmdb_id(tmdb_id)
+        existing = self.repository.get_work_by_tmdb_id(tmdb_id, work_type)
         if existing is not None:
             return existing
 
@@ -286,6 +286,8 @@ class MetadataService:
 
     async def refresh_work(self, work_id: int) -> MediaWork:
         work = self.get_work(work_id)
+        if work.tmdb_id is None:
+            raise ApplicationError("local_work","Match this local title before refreshing metadata",409)
         details = await self.provider.fetch_details(
             work.tmdb_id, work_type=work.work_type.value
         )

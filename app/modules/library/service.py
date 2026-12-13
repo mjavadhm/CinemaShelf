@@ -208,6 +208,13 @@ class LibraryService:
             has_soft_sub=file_data.has_soft_sub,
             is_missing=False,
         )
+        if file_data.episode_id is not None:
+            from app.modules.metadata.models import MediaEpisode
+            from .episodes import cover
+            ep=self.session.get(MediaEpisode,file_data.episode_id)
+            if not ep or ep.work_id!=item.work_id:
+                raise ApplicationError("invalid_episode","Episode belongs to another title",422)
+            cover(media_file,[ep.id])
         self.repository.add_media_file(media_file)
 
         # Update item status if it was previously wanted or downloading
@@ -243,6 +250,8 @@ class LibraryService:
         """Rematch a LibraryItem and its associated media files to a different MediaWork."""
         item = self.get_item(item_id)
 
+        if item.work.work_type==WorkType.SHOW or any(f.episode_ids for f in item.media_files):
+            raise ApplicationError("series_match","Review episode links in Match Center",409)
         target_work = await self.metadata_service.get_or_ingest_work(
             tmdb_id=target_tmdb_id,
             work_type=work_type,

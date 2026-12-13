@@ -66,7 +66,7 @@ export interface WorkCredit {
 export interface MediaWorkSummary {
   id: number;
   work_type: WorkType;
-  tmdb_id: number;
+  tmdb_id: number | null;
   imdb_id?: string | null;
   title: string;
   original_title?: string | null;
@@ -113,6 +113,7 @@ export interface PersonDetail extends Person {
 export interface MediaFile {
   id: number;
   library_item_id: number;
+  episode_ids?: number[];
   episode_id?: number | null;
   file_path: string;
   file_name: string;

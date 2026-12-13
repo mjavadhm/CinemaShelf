@@ -61,9 +61,7 @@ class Library(Base, TimestampMixin):
         default=LibraryContentType.MOVIE,
         nullable=False,
     )
-    default_download_root_id: Mapped[int | None] = mapped_column(
-        Integer, nullable=True
-    )
+    default_download_root_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     preferred_language: Mapped[str] = mapped_column(
         String(10), default="fa", nullable=False
     )
@@ -227,6 +225,15 @@ class MediaFile(Base, TimestampMixin):
     """Physical video file residing on a storage source."""
 
     __tablename__ = "media_files"
+    coverage: Mapped[list["FileEpisode"]] = relationship(
+        cascade="all, delete-orphan", order_by="FileEpisode.position", lazy="selectin"
+    )
+
+    @property
+    def episode_ids(self) -> list[int]:
+        return [link.episode_id for link in self.coverage] or (
+            [self.episode_id] if self.episode_id else []
+        )
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     library_item_id: Mapped[int] = mapped_column(
@@ -293,3 +300,44 @@ class MediaFile(Base, TimestampMixin):
         if self.root is not None and self.relative_path:
             return str(Path(self.root.mount_path) / self.relative_path)
         return self.file_path
+
+
+class FileEpisode(Base):
+    __tablename__ = "media_file_episodes"
+    file_id: Mapped[int] = mapped_column(
+        ForeignKey("media_files.id", ondelete="CASCADE"), primary_key=True
+    )
+    episode_id: Mapped[int] = mapped_column(
+        ForeignKey("media_episodes.id", ondelete="RESTRICT"),
+        primary_key=True,
+        index=True,
+    )
+    position: Mapped[int]
+    start_seconds: Mapped[int | None]
+    end_seconds: Mapped[int | None]
+
+
+class EpisodeAlias(Base):
+    __tablename__ = "episode_aliases"
+    work_id: Mapped[int] = mapped_column(ForeignKey("media_works.id"), primary_key=True)
+    absolute: Mapped[int] = mapped_column(primary_key=True)
+    episode_id: Mapped[int] = mapped_column(ForeignKey("media_episodes.id"))
+
+
+class FileMatch(Base, TimestampMixin):
+    __tablename__ = "file_matches"
+    file_id: Mapped[int] = mapped_column(
+        ForeignKey("media_files.id", ondelete="CASCADE"), primary_key=True
+    )
+    state: Mapped[str]
+    locked: Mapped[bool] = mapped_column(default=False)
+    evidence: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class CatalogChange(Base, TimestampMixin):
+    __tablename__ = "catalog_changes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    action: Mapped[str]
+    before: Mapped[dict] = mapped_column(JSON)
+    after: Mapped[dict] = mapped_column(JSON)
+    undone: Mapped[bool] = mapped_column(default=False)

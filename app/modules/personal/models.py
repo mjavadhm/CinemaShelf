@@ -149,3 +149,22 @@ class ShelfItem(Base, TimestampMixin):
 
     shelf: Mapped["CustomShelf"] = relationship("CustomShelf", back_populates="items")
     work: Mapped["MediaWork"] = relationship("MediaWork", back_populates="shelf_items")
+
+
+class EpisodePersonal(Base, TimestampMixin):
+    __tablename__ = "episode_personal"
+    episode_id: Mapped[int] = mapped_column(
+        ForeignKey("media_episodes.id"), primary_key=True
+    )
+    watched: Mapped[bool] = mapped_column(default=False)
+    rating: Mapped[float | None]
+    notes: Mapped[str | None]
+
+
+class SeasonPersonal(Base, TimestampMixin):
+    __tablename__ = "season_personal"
+    season_id: Mapped[int] = mapped_column(
+        ForeignKey("media_seasons.id"), primary_key=True
+    )
+    rating: Mapped[float | None]
+    notes: Mapped[str | None]

@@ -85,7 +85,7 @@ class MediaWorkSummaryResponse(BaseModel):
 
     id: int
     work_type: WorkType
-    tmdb_id: int
+    tmdb_id: int | None
     imdb_id: str | None = None
     title: str
     original_title: str | None = None

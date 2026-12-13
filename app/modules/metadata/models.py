@@ -1,6 +1,7 @@
 """SQLAlchemy ORM models owned by the metadata module."""
 
 import enum
+from uuid import uuid4
 from datetime import date, datetime
 from typing import TYPE_CHECKING
 
@@ -46,6 +47,17 @@ class MediaWork(Base, TimestampMixin):
     """Foundational media catalog work entity."""
 
     __tablename__ = "media_works"
+    __table_args__ = (
+        UniqueConstraint("work_type", "tmdb_id", name="uq_work_type_tmdb"),
+    )
+    local_uid: Mapped[str] = mapped_column(
+        String(36), unique=True, default=lambda: str(uuid4())
+    )
+    numbering: Mapped[str] = mapped_column(
+        String(20), default="season", server_default="season"
+    )
+    is_anime: Mapped[bool] = mapped_column(default=False, server_default="0")
+    is_miniseries: Mapped[bool] = mapped_column(default=False, server_default="0")
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     work_type: Mapped[WorkType] = mapped_column(
@@ -53,9 +65,7 @@ class MediaWork(Base, TimestampMixin):
         index=True,
         nullable=False,
     )
-    tmdb_id: Mapped[int] = mapped_column(
-        Integer, unique=True, index=True, nullable=False
-    )
+    tmdb_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
     imdb_id: Mapped[str | None] = mapped_column(
         String(32), unique=True, index=True, nullable=True
     )

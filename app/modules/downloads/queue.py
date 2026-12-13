@@ -217,7 +217,7 @@ class DownloadQueue:
         ):
             raise JobConflictError("Already in the queue.")
         if (
-            any(f.episode_id == req.episode_id for f in item.media_files)
+            any((req.episode_id in f.episode_ids if req.episode_id else f.episode_id is None) for f in item.media_files)
             and not req.allow_additional
         ):
             raise JobConflictError(
@@ -373,7 +373,7 @@ class DownloadQueue:
                 self.db.commit()
                 return False
             if not task.options.get("additional") and any(
-                f.episode_id == task.episode_id for f in task.library_item.media_files
+                (task.episode_id in f.episode_ids if task.episode_id else f.episode_id is None) for f in task.library_item.media_files
             ):
                 raise JobConflictError("A version is already present.")
             check_target(task)

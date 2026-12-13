@@ -36,11 +36,11 @@ class MetadataRepository:
         )
         return self.session.scalars(stmt).first()
 
-    def get_work_by_tmdb_id(self, tmdb_id: int) -> MediaWork | None:
+    def get_work_by_tmdb_id(self, tmdb_id: int, work_type: WorkType=WorkType.MOVIE) -> MediaWork | None:
         """Fetch MediaWork by TMDB ID."""
         stmt = (
             select(MediaWork)
-            .where(MediaWork.tmdb_id == tmdb_id)
+            .where(MediaWork.tmdb_id == tmdb_id, MediaWork.work_type==work_type)
             .options(
                 selectinload(MediaWork.genres),
                 selectinload(MediaWork.credits).joinedload(WorkCredit.person),
