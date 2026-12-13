@@ -1,6 +1,7 @@
 """Pydantic schemas and DTOs for the LLM router module."""
 
 from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 
@@ -58,7 +59,7 @@ class LLMProviderResponse(BaseModel):
     id: int
     name: str
     base_url: str
-    api_key: str | None = None
+    api_key: str | None = Field(default=None, exclude=True, repr=False)
     is_enabled: bool
     priority: int
     models: list[LLMModelResponse] = Field(default_factory=list)
@@ -66,7 +67,6 @@ class LLMProviderResponse(BaseModel):
     updated_at: datetime
 
     @computed_field
-    @property
     def api_key_masked(self) -> str | None:
         if not self.api_key:
             return None

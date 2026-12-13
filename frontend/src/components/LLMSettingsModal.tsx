@@ -1,7 +1,9 @@
+import { providerEdit } from "../api/providerEdit";
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Brain,
+  Pencil,
   Cpu,
   DollarSign,
   Plus,
@@ -22,6 +24,7 @@ import {
 import {
   getLLMProviders,
   createLLMProvider,
+  updateLLMProvider,
   deleteLLMProvider,
   createLLMModel,
   deleteLLMModel,
@@ -42,12 +45,75 @@ interface Props {
   onClose: () => void;
 }
 
+function ProviderEditor({ provider, onClose }: { provider: LLMProvider; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [url, setUrl] = useState(provider.base_url);
+  const [key, setKey] = useState("");
+  const [reuseKey, setReuseKey] = useState(false);
+  const { target, needsConsent, payload } = providerEdit(provider, url, key, reuseKey);
+  const save = useMutation({
+    mutationFn: () => {
+      if (!payload) throw new Error("Invalid provider settings");
+      return updateLLMProvider(provider.id, payload);
+    },
+    onSuccess: (updated) => {
+      queryClient.setQueryData<LLMProvider[]>(["llmProviders"], (current) =>
+        current?.map((row) => row.id === updated.id ? updated : row),
+      );
+      queryClient.removeQueries({ queryKey: ["llmDiscoveredModels", provider.id] });
+      onClose();
+    },
+  });
+  const canSave = payload && !save.isPending;
+  return (
+    <form className="space-y-3 rounded-xl border border-shelf-border p-3 text-xs"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canSave) save.mutate();
+      }}>
+      <label className="block text-slate-300">
+        API base URL
+        <input autoFocus required type="url" dir="ltr" value={url}
+          disabled={save.isPending}
+          onChange={(event) => { setUrl(event.target.value); setReuseKey(false); }}
+          className="mt-1 w-full rounded-lg bg-slate-800 px-3 py-2 font-mono text-white" />
+      </label>
+      {!target && <p role="alert" className="text-red-300">Enter an HTTP or HTTPS base URL without credentials, query parameters or fragments.</p>}
+      <label className="block text-slate-300">
+        New API key (optional)
+        <input type="password" autoComplete="new-password" value={key}
+          disabled={save.isPending}
+          placeholder={provider.api_key_masked ? "Leave blank to keep the saved key" : "Optional for local servers"}
+          onChange={(event) => setKey(event.target.value)}
+          className="mt-1 w-full rounded-lg bg-slate-800 px-3 py-2 font-mono text-white" />
+      </label>
+      {needsConsent && target && (
+        <label className="flex items-center gap-2 text-amber-300">
+          <input type="checkbox" checked={reuseKey} onChange={(event) => setReuseKey(event.target.checked)} />
+          Use the saved API key with {target.origin}
+        </label>
+      )}
+      {save.isError && <p role="alert" className="text-red-300">Could not save this provider. Check the URL and try again.</p>}
+      <div className="flex justify-end gap-3">
+        <button type="button" disabled={save.isPending} onClick={onClose} className="text-slate-300">Cancel</button>
+        <button type="submit" disabled={!canSave} className="rounded-lg bg-shelf-amber px-3 py-2 font-bold text-black disabled:opacity-50">
+          {save.isPending ? "Saving…" : "Save changes"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export const LLMSettingsModal: React.FC<Props> = ({ isOpen, onClose }) => {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<
     "providers" | "usage" | "playground"
   >("providers");
 
+  const [editingId, setEditingId] = useState<number | null>(null);
+  React.useEffect(() => {
+    if (!isOpen) setEditingId(null);
+  }, [isOpen]);
   // Add Provider form state
   const [isAddingProvider, setIsAddingProvider] = useState(false);
   const [providerName, setProviderName] = useState("");
@@ -99,7 +165,7 @@ export const LLMSettingsModal: React.FC<Props> = ({ isOpen, onClose }) => {
     useQuery<LLMRemoteDiscoveredModel[]>({
       queryKey: ["llmDiscoveredModels", selectedProviderIdForDiscovery],
       queryFn: () => discoverRemoteLLMModels(selectedProviderIdForDiscovery!),
-      enabled: !!selectedProviderIdForDiscovery,
+      enabled: !!selectedProviderIdForDiscovery && selectedProviderIdForDiscovery !== editingId,
     });
 
   // Mutations
@@ -404,7 +470,7 @@ export const LLMSettingsModal: React.FC<Props> = ({ isOpen, onClose }) => {
                       className="p-4 rounded-xl bg-slate-900/50 border border-shelf-border space-y-4"
                     >
                       {/* Provider Header */}
-                      <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center text-slate-300 font-bold">
                             #{prov.priority}
@@ -424,7 +490,7 @@ export const LLMSettingsModal: React.FC<Props> = ({ isOpen, onClose }) => {
                               )}
                             </div>
                             <span
-                              className="text-[11px] font-mono text-slate-400"
+                              className="text-[11px] font-mono text-slate-400 break-all"
                               dir="ltr"
                             >
                               {prov.base_url}
@@ -432,7 +498,16 @@ export const LLMSettingsModal: React.FC<Props> = ({ isOpen, onClose }) => {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            onClick={() => {
+                              setSelectedProviderIdForDiscovery(null);
+                              setEditingId(prov.id);
+                            }}
+                            className="px-2.5 py-1 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center gap-1"
+                          >
+                            <Pencil className="w-3.5 h-3.5" /> Edit
+                          </button>
                           <button
                             onClick={() =>
                               setSelectedProviderIdForDiscovery(
@@ -442,6 +517,7 @@ export const LLMSettingsModal: React.FC<Props> = ({ isOpen, onClose }) => {
                               )
                             }
                             className="px-2.5 py-1 text-xs rounded-lg bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/20 flex items-center gap-1 transition"
+                            disabled={editingId === prov.id}
                             title="Fetch available models"
                           >
                             <Sparkles className="w-3.5 h-3.5" /> Discover
@@ -472,8 +548,12 @@ export const LLMSettingsModal: React.FC<Props> = ({ isOpen, onClose }) => {
                         </div>
                       </div>
 
+                      {editingId === prov.id && (
+                        <ProviderEditor provider={prov} onClose={() => setEditingId(null)} />
+                      )}
+
                       {/* Remote Models Discovery Panel */}
-                      {selectedProviderIdForDiscovery === prov.id && (
+                      {selectedProviderIdForDiscovery === prov.id && editingId !== prov.id && (
                         <div className="p-3.5 rounded-xl bg-purple-950/20 border border-purple-500/30 space-y-3">
                           <div className="flex items-center justify-between text-xs">
                             <span className="font-bold text-purple-300 flex items-center gap-1.5">

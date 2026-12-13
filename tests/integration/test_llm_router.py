@@ -30,6 +30,7 @@ def test_llm_provider_and_model_crud(db_session: Session) -> None:
         prov_data = create_prov_res.json()
         prov_id = prov_data["id"]
         assert prov_data["name"] == "OpenAI Compatible"
+        assert "api_key" not in prov_data
         assert prov_data["api_key_masked"] == "••••-key"
 
         # 2. Get and List Providers
@@ -82,6 +83,20 @@ def test_llm_provider_and_model_crud(db_session: Session) -> None:
         # Verify priority sorting: priority 10 comes before priority 20
         assert models_list[0]["priority"] == 10
         assert models_list[1]["priority"] == 20
+
+        provider_path = f"/api/llm/providers/{prov_id}"
+        new_url = "http://localhost:11434/v1"
+        edited = client.patch(provider_path, json={"base_url": new_url + "/"})
+        assert edited.status_code == 200
+        assert edited.json()["base_url"] == new_url
+        assert "api_key" not in edited.json()
+        db_session.expire_all()
+        saved = client.get(provider_path).json()
+        assert saved["base_url"] == new_url
+        assert saved["api_key_masked"] == "••••-key"
+        assert "api_key" not in saved
+        assert {m["id"] for m in saved["models"]} == {m["id"] for m in models_list}
+        assert LLMService(db_session).get_provider(prov_id).api_key == "sk-test-secret-key"
 
         # 5. Patch Model
         patch_model_res = client.patch(
