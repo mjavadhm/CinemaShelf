@@ -60,8 +60,8 @@ def test_sync_active_downloads_completes_and_attaches_media_file(
     mock_aria2.tell_status.return_value = Aria2TaskStatus(
         gid="complete_gid",
         status="complete",
-        total_length_bytes=1000,
-        completed_length_bytes=1000,
+        total_length_bytes=fake_file.stat().st_size,
+        completed_length_bytes=fake_file.stat().st_size,
         download_speed_bps=0,
         files=[{"path": str(fake_file)}],
     )

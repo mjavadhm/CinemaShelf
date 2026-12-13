@@ -6,6 +6,7 @@ import {
   getDownloadTasks,
   pauseDownload,
   resumeDownload,
+  retryTransfer,
   setSpeedLimit,
 } from '../api/endpoints';
 
@@ -70,17 +71,23 @@ export function useDownloadQueue() {
     },
   });
 
-  const tasks = tasksQuery.data || [];
+  const retryMutation = useMutation({
+    mutationFn: ({id, importing}: {id: number; importing: boolean}) => retryTransfer(id, importing),
+    onSuccess: () => queryClient.invalidateQueries({queryKey: ["downloads-queue"]}),
+  });
+  const tasks = (tasksQuery.data || []).filter(t => t.status !== "REMOVED");
   const stats = statsQuery.data;
 
   // Active speed in MB/s
   const speedMbps = stats ? (stats.download_speed / (1024 * 1024)).toFixed(1) : '0.0';
   const activeCount = stats?.num_active ?? tasks.filter((t) => t.status === 'ACTIVE').length;
-  const queuedCount = stats?.num_waiting ?? tasks.filter((t) => t.status === 'QUEUED').length;
+  const queuedCount = tasks.filter(t => ['RESOLVING','RETRY_WAIT','QUEUED'].includes(t.status)).length;
   const isOnline = stats?.is_online ?? true;
 
   return {
     tasks,
+    controlError: [pauseMutation, resumeMutation, cancelMutation, retryMutation].some(m => m.isError),
+    retryTask: (id: number, importing: boolean) => retryMutation.mutate({id, importing}),
     stats,
     speedMbps,
     activeCount,
@@ -88,9 +95,9 @@ export function useDownloadQueue() {
     isOnline,
     isLoading: tasksQuery.isLoading,
     isError: tasksQuery.isError,
-    pauseTask: (id: number) => pauseMutation.mutateAsync(id),
-    resumeTask: (id: number) => resumeMutation.mutateAsync(id),
-    cancelTask: (id: number) => cancelMutation.mutateAsync(id),
+    pauseTask: (id: number) => pauseMutation.mutate(id),
+    resumeTask: (id: number) => resumeMutation.mutate(id),
+    cancelTask: (id: number) => cancelMutation.mutate(id),
     addTask: (payload: any) => addMutation.mutateAsync(payload),
     setSpeedLimit: (limitKb: number) => speedLimitMutation.mutateAsync(limitKb),
     isPausing: pauseMutation.isPending,

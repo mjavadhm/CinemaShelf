@@ -11,6 +11,7 @@ logger = get_logger(__name__)
 
 def load_all_models() -> None:
     """Import all module models to populate the SQLAlchemy DeclarativeBase registry."""
+    import app.modules.downloads.models
     import app.modules.integrations.models
     import app.modules.library.models
     import app.modules.metadata.models
@@ -44,7 +45,7 @@ def startup_app(settings: Settings) -> None:
     settings.ensure_directories()
     configure_logging(settings)
     load_all_models()
-    if settings.scheduler_enabled:
+    if settings.runner_enabled:
         runner = get_job_runner(settings)
         runner.start()
     logger.info("Application startup complete", extra={"event": "app.started"})

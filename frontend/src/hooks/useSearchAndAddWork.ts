@@ -64,17 +64,17 @@ export function useSearchAndAddWork() {
     mutationFn: ({
       libraryItemId,
       releaseId,
-      downloadUrl,
+      downloadUrl, now, additional,
     }: {
       libraryItemId: number;
       releaseId?: number;
-      downloadUrl?: string;
+      downloadUrl?: string; now?: boolean; additional?: boolean;
     }) =>
       createDownloadTask({
         library_item_id: libraryItemId,
         release_id: releaseId,
-        download_url: downloadUrl,
-      }),
+        download_url: downloadUrl, allow_additional: additional,
+      }, now),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['downloads-queue'] });
       queryClient.invalidateQueries({ queryKey: ['library-items'] });
@@ -94,7 +94,7 @@ export function useSearchAndAddWork() {
     isAddingToWatchlist: addToWatchlistMutation.isPending,
     discoverReleases: (workId: number) => discoverReleasesMutation.mutateAsync(workId),
     isDiscoveringReleases: discoverReleasesMutation.isPending,
-    triggerDownload: (payload: { libraryItemId: number; releaseId?: number; downloadUrl?: string }) =>
+    triggerDownload: (payload: { libraryItemId: number; releaseId?: number; downloadUrl?: string; now?: boolean; additional?: boolean }) =>
       triggerDownloadMutation.mutateAsync(payload),
     isTriggeringDownload: triggerDownloadMutation.isPending,
   };

@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     tmdb_api_key: str = ""
 
     # Zarfilm & Download Settings
+    zarfilm_debug_port: int = 9333
     zarfilm_base_url: str = "https://zarfilm.com"
     download_dir: Path = Path("./data/downloads")
     preferred_quality: str = "1080p"
@@ -35,6 +36,7 @@ class Settings(BaseSettings):
     max_concurrent_downloads: int = 2
 
     # Night Scheduler Settings
+    runner_enabled: bool = True
     scheduler_enabled: bool = True
     scheduler_start_hour: int = 2
     scheduler_end_hour: int = 7

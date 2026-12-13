@@ -274,6 +274,10 @@ export async function getDownloadTask(id: number): Promise<DownloadTask> {
 
 export async function createDownloadTask(
   payload: {
+    selection_mode?: DownloadPolicy["mode"];
+    constraints?: ReturnType<typeof qualityFields>;
+    request_id?: string;
+    allow_additional?: boolean;
     library_item_id: number;
     release_id?: number;
     episode_id?: number;
@@ -772,3 +776,58 @@ export async function testLLMPrompt(
 }
 
 
+
+export async function selectRelease(input: {
+  work_id: number;
+  mode: "auto" | "smart";
+  preference: string;
+  max_size_bytes: number | null;
+  allow_dubbed: boolean;
+  require_persian_sub: boolean;
+}) {
+  const response = await apiClient.post<{
+    release_id: number;
+    method: "smart" | "auto";
+    fallback: boolean;
+    reason: string;
+  }>("/downloads/select-release", input);
+  return response.data;
+}
+
+export type DownloadPolicy = {
+  mode: "manual" | "smart" | "auto";
+  preferred_quality: string;
+  prefer_x265: boolean;
+  min_size_bytes: number | null;
+  max_size_bytes: number | null;
+  allow_dubbed: boolean;
+  require_persian_sub: boolean;
+  preference: string;
+  destination_dir: string;
+  max_concurrent: number;
+  speed_kb: number;
+  night_enabled: boolean;
+  start_hour: number;
+  end_hour: number;
+};
+
+export async function fetchDownloadPolicy() {
+  return (await apiClient.get<DownloadPolicy>("/downloads/settings")).data;
+}
+
+export async function saveDownloadPolicy(policy: DownloadPolicy) {
+  return (await apiClient.put<DownloadPolicy>("/downloads/settings", policy)).data;
+}
+
+export async function retryTransfer(id: number, importing: boolean) {
+  return (await apiClient.post<DownloadTask>(
+    `/downloads/${id}/${importing ? "retry-import" : "retry"}`
+  )).data;
+}
+
+export function qualityFields(settings: DownloadPolicy) {
+  const { preferred_quality, prefer_x265, min_size_bytes, max_size_bytes,
+    allow_dubbed, require_persian_sub, preference } = settings;
+  return { preferred_quality, prefer_x265, min_size_bytes, max_size_bytes,
+    allow_dubbed, require_persian_sub, preference };
+}

@@ -17,6 +17,7 @@ import {
   Globe,
   RefreshCw,
 } from "lucide-react";
+import { ReleasePicker } from "../components/ReleasePicker";
 import { FilmBackdrop } from "../components/FilmBackdrop";
 import { RematchModal } from "../components/RematchModal";
 import { useWorkDetails } from "../hooks/useWorkDetails";
@@ -65,6 +66,7 @@ export const MovieDetailsPage: React.FC = () => {
   } = useSearchAndAddWork();
   const { data: discoveredReleases } = useWorkReleases(work?.id);
 
+  const [downloadMessage, setDownloadMessage] = useState("");
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [playbackFeedback, setPlaybackFeedback] = useState<string | null>(null);
   const [downloadSuccessId, setDownloadSuccessId] = useState<number | null>(
@@ -144,28 +146,31 @@ export const MovieDetailsPage: React.FC = () => {
   const handleDiscoverZarfilm = async () => {
     if (!work) return;
     try {
-      await discoverReleases(work.id);
+      const found = await discoverReleases(work.id);
+      setDownloadMessage(found.total_found ? "" : "No releases found.");
       refetchAll();
     } catch (err) {
-      console.error("Failed to discover Zarfilm releases:", err);
+      setDownloadMessage("Could not find releases. Check the browser and connection.");
     }
   };
 
   const handleDownloadRelease = async (
     releaseId: number,
     downloadUrl: string,
+    now = true,
   ) => {
-    if (!libraryItem) return;
+    if (!libraryItem || (mediaFiles.length && !window.confirm("Download another version?"))) return;
     try {
-      await triggerDownload({
+      const task = await triggerDownload({
         libraryItemId: libraryItem.id,
         releaseId,
-        downloadUrl,
+        downloadUrl, now, additional: mediaFiles.length > 0,
       });
+      setDownloadMessage("#" + task.id + " · " + task.status + " · " + task.schedule);
       setDownloadSuccessId(releaseId);
       setTimeout(() => setDownloadSuccessId(null), 3000);
     } catch (err) {
-      console.error("Failed to queue download:", err);
+      setDownloadMessage("Could not queue this version. Check for an existing download or refresh releases.");
     }
   };
 
@@ -446,6 +451,12 @@ export const MovieDetailsPage: React.FC = () => {
         </div>
       </div>
 
+      {libraryItem && work.work_type === "MOVIE" && (
+        <ReleasePicker key={work.id} workId={work.id} releases={discoveredReleases ?? []}
+          itemId={libraryItem.id} hasFiles={mediaFiles.length > 0} />
+      )}
+      {downloadMessage && <p role="status" className="text-sm text-shelf-amber">{downloadMessage}</p>}
+
       {/* Discovered Zarfilm Releases (if any) */}
       {discoveredReleases && discoveredReleases.length > 0 && (
         <section className="space-y-4">
@@ -466,7 +477,9 @@ export const MovieDetailsPage: React.FC = () => {
             {discoveredReleases.map((rel) => (
               <div
                 key={rel.id}
-                className="p-4 rounded-xl bg-shelf-card border border-shelf-border flex flex-col justify-between space-y-3"
+                id={"release-" + rel.id}
+                tabIndex={-1}
+                className="focus:ring-2 focus:ring-shelf-amber p-4 rounded-xl bg-shelf-card border border-shelf-border flex flex-col justify-between space-y-3"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-1">
@@ -505,12 +518,11 @@ export const MovieDetailsPage: React.FC = () => {
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-shelf-border/60">
-                  <span
-                    className="text-[11px] text-slate-500 truncate font-mono max-w-[200px]"
-                    dir="ltr"
-                  >
-                    {rel.download_url}
-                  </span>
+                  <button className="text-xs text-shelf-amber disabled:opacity-50"
+                    disabled={!libraryItem || isTriggeringDownload || downloadSuccessId === rel.id}
+                    onClick={() => handleDownloadRelease(rel.id, rel.download_url, false)}>
+                    Tonight
+                  </button>
                   <button
                     onClick={() =>
                       handleDownloadRelease(rel.id, rel.download_url)
@@ -528,12 +540,12 @@ export const MovieDetailsPage: React.FC = () => {
                     {downloadSuccessId === rel.id ? (
                       <>
                         <Check className="w-3.5 h-3.5" />
-                        <span> Queued </span>
+                        <span> Submitted </span>
                       </>
                     ) : (
                       <>
                         <Download className="w-3.5 h-3.5" />
-                        <span> Download with Aria2 </span>
+                        <span> Download now </span>
                       </>
                     )}
                   </button>

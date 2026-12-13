@@ -1,5 +1,7 @@
 """Unit tests for the Aria2 JSON-RPC client adapter."""
 
+import subprocess
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import httpx
@@ -131,3 +133,24 @@ def test_aria2_rpc_error_response_raises_provider_unavailable(
     client = Aria2Client(settings=test_settings, http_client=mock_http)
     with pytest.raises(ProviderUnavailableError, match="Aria2 RPC error"):
         client._call("aria2.tellStatus", "nonexistent_gid")
+
+
+def test_local_daemon_keeps_signed_urls_out_of_console(tmp_path: Path) -> None:
+    settings = Settings(
+        data_dir=tmp_path,
+        download_dir=tmp_path / "downloads",
+        aria2_rpc_url="http://127.0.0.1:16871/jsonrpc",
+        aria2_rpc_secret="test-only",
+    )
+    client = Aria2Client(settings)
+    with (
+        patch.object(client, "is_daemon_running", side_effect=[False, True]),
+        patch("app.adapters.aria2.client.shutil.which", return_value="/usr/bin/aria2c"),
+        patch("app.adapters.aria2.client.time.sleep"),
+        patch("app.adapters.aria2.client.subprocess.Popen") as launch,
+    ):
+        assert client.start_local_daemon()
+    args = launch.call_args.args[0]
+    assert "--quiet=true" in args and "--no-conf" in args
+    assert launch.call_args.kwargs["stdout"] == subprocess.DEVNULL
+    assert launch.call_args.kwargs["stderr"] == subprocess.DEVNULL

@@ -68,11 +68,11 @@ def create_download_task(
     request: DownloadTaskCreate,
     service: Annotated[SourcesService, Depends(get_sources_service)],
     start_immediately: Annotated[
-        bool,
+        bool | None,
         Query(
             description="If false, queues the download for the background night scheduler."
         ),
-    ] = True,
+    ] = None,
 ) -> DownloadTaskResponse:
     """Queue or start a new download task with Aria2."""
     task = service.create_download_task(request, start_immediately=start_immediately)

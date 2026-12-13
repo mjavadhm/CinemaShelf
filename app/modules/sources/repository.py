@@ -5,7 +5,12 @@ from collections.abc import Sequence
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.modules.sources.models import DownloadTask, DownloadTaskStatus, SourceRelease
+from app.modules.sources.models import (
+    DownloadTask,
+    DownloadTaskStatus,
+    ReleaseProvider,
+    SourceRelease,
+)
 
 
 class SourcesRepository:
@@ -45,7 +50,8 @@ class SourcesRepository:
         """Remove all existing releases for a work (e.g. before re-scraping)."""
         existing = self.list_releases_for_work(work_id)
         for r in existing:
-            self.session.delete(r)
+            if r.provider == ReleaseProvider.ZARFILM and r.episode_id is None:
+                self.session.delete(r)
         self.session.flush()
 
     # --- Download Tasks ---

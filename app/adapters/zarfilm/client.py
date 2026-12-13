@@ -127,6 +127,7 @@ class ZarfilmPort(Protocol):
         title: str,
         year: int | str | None = None,
         llm_verifier: Any | None = None,
+        strict: bool = False,
     ) -> tuple[str | None, list[ZarfilmReleaseCandidate]]:
         """Search for a movie, find the best matching card, and extract its releases."""
         ...
@@ -184,7 +185,9 @@ class ZarfilmBrowserClient:
 
             co = ChromiumOptions()
             self.settings.ensure_directories()
+            co.set_local_port(self.settings.zarfilm_debug_port)
             co.set_user_data_path(str(self.profile_dir))
+            co.set_timeouts(base=3, page_load=30, script=15)
             if self.headless:
                 co.headless(True)
             self._page = ChromiumPage(co)
@@ -375,10 +378,16 @@ class ZarfilmBrowserClient:
         title: str,
         year: int | str | None = None,
         llm_verifier: Any | None = None,
+        strict: bool = False,
     ) -> tuple[str | None, list[ZarfilmReleaseCandidate]]:
         """Search for movie on Zarfilm, select best match card, and extract all releases."""
         cards = self.search_cards(title, year)
-        matched = self.match_card(cards, title, year, llm_verifier=llm_verifier)
+        if strict:
+            exact = [card for card in cards if card.title.strip().casefold()==title.strip().casefold()
+                     and (not year or str(card.year)==str(year))]
+            matched = exact[0] if len(exact)==1 else None
+        else:
+            matched = self.match_card(cards, title, year, llm_verifier=llm_verifier)
         if not matched:
             logger.warning(
                 "No matching movie card found on Zarfilm for '%s' (%s)", title, year

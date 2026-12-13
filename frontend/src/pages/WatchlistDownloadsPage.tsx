@@ -1,3 +1,4 @@
+import { DownloadSettingsPanel } from "../components/ReleasePicker";
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
@@ -32,7 +33,7 @@ export const WatchlistDownloadsPage: React.FC = () => {
   const { openDirectoryPath } = usePlaybackLaunch();
 
   const {
-    tasks,
+    tasks, retryTask, controlError,
     speedMbps,
     activeCount,
     queuedCount,
@@ -187,6 +188,9 @@ export const WatchlistDownloadsPage: React.FC = () => {
           </div>
         </div>
 
+        <DownloadSettingsPanel />
+        {controlError && <p role="alert" className="text-sm text-red-400">Action failed. Check the current task state and Aria2 connection.</p>}
+
         {/* Downloads Loading */}
         {isLoadingDownloads && (
           <div className="py-12 flex flex-col items-center justify-center gap-2 text-slate-400">
@@ -204,8 +208,7 @@ export const WatchlistDownloadsPage: React.FC = () => {
             </p>
             <p className="text-slate-500 text-[11px]">
               {" "}
-              Open a film and choose Find releases on Zarfilm to queue a
-              download.{" "}
+              Open a film in your library, then choose Manual, Auto or Smart.{" "}
             </p>
           </div>
         )}
@@ -238,9 +241,9 @@ export const WatchlistDownloadsPage: React.FC = () => {
                       <span
                         className="font-bold text-sm text-white font-mono truncate"
                         dir="ltr"
-                        title={task.file_name || task.download_url}
+                        title={task.file_name || task.title}
                       >
-                        {task.file_name || "Loading filename..."}
+                        {task.title || task.file_name}
                       </span>
                     </div>
                     <div
@@ -258,6 +261,17 @@ export const WatchlistDownloadsPage: React.FC = () => {
                         {task.destination_dir}
                       </span>
                     </div>
+                    <p className="text-xs text-slate-400">
+                      {task.schedule} · {task.selection_mode}
+                      {task.selection_method && task.selection_method !== task.selection_mode && " → Auto fallback"}
+                      {task.quality_label && " · " + task.quality_label}
+                      {task.import_status && " · Library " + task.import_status}
+                    </p>
+                    {task.selection_reason && <p dir="auto" className="text-xs break-words">{task.selection_reason}</p>}
+                    {task.next_retry_at && <p className="text-xs">Retry at {new Date(task.next_retry_at + (task.next_retry_at.endsWith("Z") ? "" : "Z")).toLocaleTimeString()}</p>}
+                    {task.import_status === "FAILED" && <button className="text-xs text-shelf-amber" onClick={() => retryTask(task.id, true)}>Retry import</button>}
+                    {["ERROR","RETRY_WAIT","NEEDS_ACTION"].includes(task.status) && !task.aria2_gid &&
+                      <button className="text-xs text-shelf-amber" onClick={() => retryTask(task.id, false)}>Retry transfer</button>}
                     {task.error_message && (
                       <div
                         className="text-[11px] text-red-400 font-mono bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded truncate"
@@ -325,7 +339,7 @@ export const WatchlistDownloadsPage: React.FC = () => {
 
                   {/* Col 4: Action Buttons (1 col) */}
                   <div className="lg:col-span-1 flex items-center justify-end gap-1.5">
-                    {task.status === "ACTIVE" ? (
+                    {["ACTIVE","QUEUED","RETRY_WAIT"].includes(task.status) ? (
                       <button
                         onClick={() => pauseTask(task.id)}
                         disabled={isPausing}
@@ -334,7 +348,7 @@ export const WatchlistDownloadsPage: React.FC = () => {
                       >
                         <Pause className="w-4 h-4" />
                       </button>
-                    ) : task.status === "PAUSED" || task.status === "QUEUED" ? (
+                    ) : task.status === "PAUSED" ? (
                       <button
                         onClick={() => resumeTask(task.id)}
                         disabled={isResuming}
@@ -357,14 +371,14 @@ export const WatchlistDownloadsPage: React.FC = () => {
                       </button>
                     )}
 
-                    <button
+                    {task.status !== "COMPLETED" && <button
                       onClick={() => cancelTask(task.id)}
                       disabled={isCancelling}
                       title="Remove from queue"
                       className="p-2 rounded-lg bg-shelf-bg hover:bg-red-950/50 text-red-400 border border-shelf-border transition"
                     >
                       <Trash2 className="w-4 h-4" />
-                    </button>
+                    </button>}
                   </div>
                 </div>
               );

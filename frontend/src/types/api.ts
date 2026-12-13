@@ -25,7 +25,7 @@ export type DownloadTaskStatus =
   | 'PAUSED'
   | 'COMPLETED'
   | 'ERROR'
-  | 'CANCELLED';
+  | 'CANCELLED' | 'REMOVED' | 'RETRY_WAIT' | 'NEEDS_ACTION' | 'RESOLVING';
 
 export interface StorageVolume {
   id: string;
@@ -196,7 +196,15 @@ export interface DownloadTask {
   episode_id?: number | null;
   release_id?: number | null;
   aria2_gid?: string | null;
-  download_url: string;
+  title: string;
+  schedule: "now" | "night";
+  selection_mode: string;
+  selection_method?: string;
+  selection_reason?: string;
+  quality_label?: string;
+  import_status?: string;
+  next_retry_at?: string;
+  error_code?: string;
   destination_dir: string;
   file_name?: string | null;
   status: DownloadTaskStatus;
@@ -433,7 +441,6 @@ export interface LLMProvider {
   id: number;
   name: string;
   base_url: string;
-  api_key?: string | null;
   api_key_masked?: string | null;
   is_enabled: boolean;
   priority: number;

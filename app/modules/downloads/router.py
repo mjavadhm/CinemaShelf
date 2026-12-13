@@ -6,6 +6,15 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db_session
+from app.core.errors import ProviderUnavailableError
+from app.modules.downloads.importing import import_completed
+from app.modules.downloads.queue import DownloadQueue
+from app.modules.downloads.schemas import (
+    DownloadSettings,
+    SelectionRequest,
+    SelectionResult,
+)
+from app.modules.downloads.service import DownloadsService
 from app.modules.sources.models import DownloadTaskStatus
 from app.modules.sources.schemas import (
     Aria2StatsResponse,
@@ -25,6 +34,15 @@ def get_sources_service(
     return SourcesService(session=session)
 
 
+@router.post("/select-release", response_model=SelectionResult)
+def select_release(
+    request: SelectionRequest,
+    session: Annotated[Session, Depends(get_db_session)],
+) -> SelectionResult:
+    """Preview a matching release without submitting a transfer."""
+    return DownloadsService(session).select_release(request)
+
+
 @router.post(
     "",
     response_model=DownloadTaskResponse,
@@ -34,11 +52,11 @@ def create_download_task(
     request: DownloadTaskCreate,
     service: Annotated[SourcesService, Depends(get_sources_service)],
     start_immediately: Annotated[
-        bool,
+        bool | None,
         Query(
             description="If false, queues the download for the background night scheduler."
         ),
-    ] = True,
+    ] = None,
 ) -> DownloadTaskResponse:
     """Queue or start a new download task with Aria2."""
     task = service.create_download_task(request, start_immediately=start_immediately)
@@ -82,7 +100,7 @@ def get_aria2_stats(
             num_waiting=stats.num_waiting,
             num_stopped=stats.num_stopped,
         )
-    except Exception:
+    except ProviderUnavailableError:
         return Aria2StatsResponse(
             is_online=False,
             download_speed=0,
@@ -101,6 +119,39 @@ def set_speed_limit(
     """Update global Aria2 download bandwidth limit in KB/s (0 = unlimited)."""
     service.set_speed_limit(request.max_download_limit_kb)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/settings")
+def download_settings(
+    service: Annotated[SourcesService, Depends(get_sources_service)],
+) -> DownloadSettings:
+    return DownloadQueue(service).settings()
+
+
+@router.put("/settings")
+def save_settings(
+    request: DownloadSettings,
+    service: Annotated[SourcesService, Depends(get_sources_service)],
+) -> DownloadSettings:
+    return DownloadQueue(service).save(request)
+
+
+@router.post("/{id}/retry")
+def retry(
+    id: int, service: Annotated[SourcesService, Depends(get_sources_service)]
+) -> DownloadTaskResponse:
+    return DownloadTaskResponse.model_validate(
+        DownloadQueue(service).control(id, "retry")
+    )
+
+
+@router.post("/{id}/retry-import")
+def retry_import(
+    id: int, service: Annotated[SourcesService, Depends(get_sources_service)]
+) -> DownloadTaskResponse:
+    return DownloadTaskResponse.model_validate(
+        import_completed(service.session, service.get_task(id))
+    )
 
 
 @router.get("/{id}", response_model=DownloadTaskResponse)

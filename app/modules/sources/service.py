@@ -2,8 +2,6 @@
 
 import logging
 from collections.abc import Sequence
-from datetime import UTC, datetime
-from pathlib import Path
 
 from sqlalchemy.orm import Session
 
@@ -11,7 +9,7 @@ from app.adapters.aria2.client import Aria2Client, Aria2GlobalStats, Aria2Port
 from app.adapters.zarfilm.client import ZarfilmBrowserClient, ZarfilmPort
 from app.core.config import Settings, get_settings
 from app.core.errors import ApplicationError, ProviderUnavailableError
-from app.modules.library.models import LibraryItemStatus
+from app.modules.downloads.queue import DownloadQueue
 from app.modules.library.repository import LibraryRepository
 from app.modules.metadata.repository import MetadataRepository
 from app.modules.sources.models import (
@@ -49,7 +47,7 @@ class SourcesService:
     # --- Discovery & Releases ---
 
     def discover_and_save_releases(
-        self, work_id: int
+        self, work_id: int, *, automatic: bool = False
     ) -> tuple[str | None, list[SourceRelease]]:
         """Scrape Zarfilm for download options matching work and persist them."""
         work = self.metadata_repo.get_work_by_id(work_id)
@@ -73,11 +71,19 @@ class SourcesService:
             page_url, candidates = self.zarfilm.search_and_extract(
                 title=work.title,
                 year=work.release_year,
-                llm_verifier=llm_verifier,
+                llm_verifier=None if automatic else llm_verifier,
+                strict=automatic,
             )
         except Exception as exc:
-            logger.error("Error during Zarfilm scrape for work %d: %s", work_id, exc)
-            raise ProviderUnavailableError(f"Zarfilm scraper error: {exc}") from exc
+            logger.error(
+                "Error during Zarfilm scrape for work %d: %s",
+                work_id,
+                type(exc).__name__,
+            )
+            raise ProviderUnavailableError("Zarfilm unavailable.") from exc
+
+        if not candidates:
+            return page_url, []
 
         # Replace existing releases for clean update
         self.repository.delete_releases_for_work(work_id)
@@ -125,83 +131,9 @@ class SourcesService:
     def create_download_task(
         self,
         request: DownloadTaskCreate,
-        start_immediately: bool = True,
+        start_immediately: bool | None = None,
     ) -> DownloadTask:
-        """Create and optionally start a download task via Aria2."""
-        library_item = self.library_repo.get_item_by_id(request.library_item_id)
-        if library_item is None:
-            raise ApplicationError(
-                code="item_not_found",
-                message=f"LibraryItem {request.library_item_id} not found",
-                status_code=404,
-            )
-
-        download_url: str
-        if request.release_id is not None:
-            release = self.get_release(request.release_id)
-            download_url = release.download_url
-        elif request.download_url:
-            download_url = request.download_url
-        else:
-            raise ApplicationError(
-                code="invalid_request",
-                message="Either release_id or download_url must be provided",
-                status_code=400,
-            )
-
-        dest_path = (
-            Path(request.destination_dir).expanduser().resolve()
-            if request.destination_dir
-            else self.settings.download_dir.resolve()
-        )
-        try:
-            dest_path.mkdir(parents=True, exist_ok=True)
-        except (PermissionError, OSError):
-            pass
-        dest_dir = str(dest_path)
-
-        task = DownloadTask(
-            library_item_id=request.library_item_id,
-            episode_id=request.episode_id,
-            release_id=request.release_id,
-            aria2_gid=None,
-            download_url=download_url,
-            destination_dir=dest_dir,
-            file_name=request.file_name,
-            status=DownloadTaskStatus.QUEUED,
-        )
-        self.repository.create_task(task)
-
-        if start_immediately:
-            if not self.aria2.is_daemon_running():
-                self.aria2.start_local_daemon()
-            try:
-                aria2_gid = self.aria2.add_uri(
-                    url=download_url,
-                    destination_dir=dest_dir,
-                    file_name=request.file_name,
-                )
-                task.aria2_gid = aria2_gid
-                task.status = DownloadTaskStatus.ACTIVE
-                task.started_at = datetime.now(UTC)
-            except Exception as exc:
-                logger.error("Failed to enqueue URI into Aria2: %s", exc)
-                task.status = DownloadTaskStatus.ERROR
-                task.error_message = str(exc)
-                self.session.commit()
-                raise ProviderUnavailableError(
-                    f"Aria2 RPC error while adding task: {exc}"
-                ) from exc
-
-        # Update library item status
-        if library_item.status in (
-            LibraryItemStatus.WANTED,
-            LibraryItemStatus.ARCHIVED,
-        ):
-            library_item.status = LibraryItemStatus.DOWNLOADING
-
-        self.session.commit()
-        return task
+        return DownloadQueue(self).create(request, start_immediately)
 
     def get_task(self, task_id: int) -> DownloadTask:
         """Fetch download task by ID or raise 404."""
@@ -230,78 +162,20 @@ class SourcesService:
         )
 
     def pause_download(self, task_id: int) -> DownloadTask:
-        """Pause an active Aria2 download."""
-        task = self.get_task(task_id)
-        if task.aria2_gid:
-            success = self.aria2.pause(task.aria2_gid)
-            if not success:
-                raise ProviderUnavailableError(
-                    f"Aria2 failed to pause download GID {task.aria2_gid}"
-                )
-        task.status = DownloadTaskStatus.PAUSED
-        self.session.commit()
-        return task
+        return DownloadQueue(self).control(task_id, "pause")
 
     def resume_download(self, task_id: int) -> DownloadTask:
-        """Resume a paused download or start a queued task."""
-        task = self.get_task(task_id)
-        if task.aria2_gid:
-            success = self.aria2.unpause(task.aria2_gid)
-            if not success:
-                raise ProviderUnavailableError(
-                    f"Aria2 failed to resume download GID {task.aria2_gid}"
-                )
-            task.status = DownloadTaskStatus.ACTIVE
-        elif task.status == DownloadTaskStatus.QUEUED:
-            # Start dispatching to Aria2
-            if not self.aria2.is_daemon_running():
-                self.aria2.start_local_daemon()
-            try:
-                gid = self.aria2.add_uri(
-                    url=task.download_url,
-                    destination_dir=task.destination_dir,
-                    file_name=task.file_name,
-                )
-                task.aria2_gid = gid
-                task.status = DownloadTaskStatus.ACTIVE
-                task.started_at = datetime.now(UTC)
-            except Exception as exc:
-                task.status = DownloadTaskStatus.ERROR
-                task.error_message = str(exc)
-                self.session.commit()
-                raise ProviderUnavailableError(
-                    f"Aria2 error starting queued task: {exc}"
-                ) from exc
-
-        self.session.commit()
-        return task
+        return DownloadQueue(self).control(task_id, "resume")
 
     def cancel_download(self, task_id: int) -> DownloadTask:
-        """Cancel and remove a download task."""
-        task = self.get_task(task_id)
-        if task.aria2_gid:
-            self.aria2.remove(task.aria2_gid)
-
-        if task.status in (
-            DownloadTaskStatus.ERROR,
-            DownloadTaskStatus.REMOVED,
-            DownloadTaskStatus.COMPLETED,
-        ):
-            self.repository.delete_task(task)
-            self.session.commit()
-            task.status = DownloadTaskStatus.REMOVED
-            return task
-
-        task.status = DownloadTaskStatus.REMOVED
-        self.session.commit()
-        return task
+        return DownloadQueue(self).control(task_id, "cancel")
 
     def get_aria2_stats(self) -> Aria2GlobalStats:
         """Fetch global speed and job statistics from Aria2."""
         try:
             return self.aria2.get_global_stat()
         except Exception as exc:
-            raise ProviderUnavailableError(f"Aria2 unreachable: {exc}") from exc
+            raise ProviderUnavailableError("Aria2 unavailable.") from exc
 
     def set_speed_limit(self, max_download_limit_kb: int) -> None:
         """Change maximum global download rate in KB/s."""
@@ -312,5 +186,5 @@ class SourcesService:
             )
         except Exception as exc:
             raise ProviderUnavailableError(
-                f"Failed to change Aria2 speed limit: {exc}"
+                "Cannot change the Aria2 speed limit."
             ) from exc

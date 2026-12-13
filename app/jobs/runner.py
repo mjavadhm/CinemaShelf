@@ -11,10 +11,10 @@ from app.adapters.aria2.client import Aria2Client, Aria2Port
 from app.core.config import Settings, get_settings
 from app.core.database import SessionLocal
 from app.jobs.handlers import (
-    is_within_schedule,
     process_queued_downloads_jit,
     sync_active_downloads,
 )
+from app.modules.downloads.queue import DownloadQueue
 from app.modules.sources.service import SourcesService
 
 logger = logging.getLogger(__name__)
@@ -73,7 +73,8 @@ class BackgroundJobRunner:
         self._stop_event.set()
         if self._thread is not None:
             self._thread.join(timeout=timeout)
-            self._thread = None
+            if not self._thread.is_alive():
+                self._thread = None
         logger.info("BackgroundJobRunner stopped.")
 
     def _run_loop(self) -> None:
@@ -98,14 +99,6 @@ class BackgroundJobRunner:
 
     def _run_iteration(self) -> None:
         """Single execution iteration."""
-        if not self.settings.scheduler_enabled:
-            return
-
-        in_window = self.settings.scheduler_force_run or is_within_schedule(
-            self.settings.scheduler_start_hour,
-            self.settings.scheduler_end_hour,
-        )
-
         session = self.session_factory()
         try:
             sources_service = SourcesService(
@@ -117,13 +110,14 @@ class BackgroundJobRunner:
             # 1. Always sync active downloads (update progress, detect completion)
             sync_active_downloads(session=session, aria2=self.aria2)
 
-            # 2. If within night schedule, advance queued downloads into Aria2
-            if in_window:
-                process_queued_downloads_jit(
-                    session=session,
-                    sources_service=sources_service,
-                    max_concurrent=self.settings.max_concurrent_downloads,
-                )
+            queue = DownloadQueue(sources_service)
+            policy = queue.settings()
+            process_queued_downloads_jit(
+                session,
+                sources_service,
+                max_concurrent=policy.max_concurrent,
+                night=queue.night_open(policy),
+            )
         finally:
             session.close()
 

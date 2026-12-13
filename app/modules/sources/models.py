@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     DateTime,
@@ -35,6 +36,9 @@ class DownloadTaskStatus(str, enum.Enum):
     """State transition enum for background downloads."""
 
     QUEUED = "QUEUED"
+    RESOLVING = "RESOLVING"
+    RETRY_WAIT = "RETRY_WAIT"
+    NEEDS_ACTION = "NEEDS_ACTION"
     ACTIVE = "ACTIVE"
     PAUSED = "PAUSED"
     COMPLETED = "COMPLETED"
@@ -124,7 +128,30 @@ class DownloadTask(Base, TimestampMixin):
     aria2_gid: Mapped[str | None] = mapped_column(
         String(64), unique=True, index=True, nullable=True
     )
-    download_url: Mapped[str] = mapped_column(Text, nullable=False)
+    download_url: Mapped[str | None] = mapped_column(Text)
+    request_id: Mapped[str | None] = mapped_column(String(80), unique=True)
+    active_key: Mapped[str | None] = mapped_column(String(80), unique=True)
+    schedule: Mapped[str] = mapped_column(
+        String(10), default="night", server_default="night"
+    )
+    selection_mode: Mapped[str] = mapped_column(
+        String(10), default="manual", server_default="manual"
+    )
+    options: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
+    selection_method: Mapped[str | None] = mapped_column(String(10))
+    selection_reason: Mapped[str | None] = mapped_column(Text)
+    quality_label: Mapped[str | None] = mapped_column(Text)
+    attempt: Mapped[int] = mapped_column(default=0, server_default="0")
+    next_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    import_status: Mapped[str | None] = mapped_column(String(16))
+    result_path: Mapped[str | None] = mapped_column(Text)
+    media_file_id: Mapped[int | None] = mapped_column()
+
+    @property
+    def title(self) -> str:
+        return self.library_item.work.title
+
     destination_dir: Mapped[str] = mapped_column(String(1000), nullable=False)
     file_name: Mapped[str | None] = mapped_column(String(500), nullable=True)
     status: Mapped[DownloadTaskStatus] = mapped_column(

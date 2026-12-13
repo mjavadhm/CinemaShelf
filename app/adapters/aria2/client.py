@@ -17,6 +17,13 @@ from app.core.errors import ProviderUnavailableError
 
 logger = logging.getLogger(__name__)
 
+# Transfer diagnostics may include the full signed URI.
+PRIVATE_CONSOLE_FLAGS = ("--no-conf", "--quiet=true")
+
+
+class MissingTransfer(ProviderUnavailableError):
+    """The daemon answered but does not know this GID."""
+
 
 @dataclass
 class Aria2TaskStatus:
@@ -81,6 +88,7 @@ class Aria2Port(Protocol):
         url: str,
         destination_dir: str | None = None,
         file_name: str | None = None,
+        gid: str | None = None,
     ) -> str:
         """Enqueue a download URI in Aria2 and return the GID."""
         ...
@@ -164,19 +172,26 @@ class Aria2Client:
         should_close = self._http_client is None
         try:
             resp = client.post(self.settings.aria2_rpc_url, json=payload)
+            try:
+                data = resp.json()
+            except ValueError as exc:
+                raise ProviderUnavailableError("Invalid Aria2 RPC response.") from exc
+            if "error" in data:
+                message = str(data["error"].get("message", "")).lower()
+                if (
+                    method == "aria2.tellStatus"
+                    and "gid" in message
+                    and "not found" in message
+                ):
+                    raise MissingTransfer("Aria2 RPC error: unknown transfer.")
+                raise ProviderUnavailableError(f"Aria2 RPC error ({method})")
             if resp.status_code != 200:
                 raise ProviderUnavailableError(
-                    f"Aria2 RPC returned HTTP {resp.status_code}: {resp.text}"
+                    f"Aria2 RPC returned HTTP {resp.status_code}"
                 )
-            data = resp.json()
-            if "error" in data:
-                err_msg = data["error"].get("message", "Unknown Aria2 error")
-                raise ProviderUnavailableError(f"Aria2 RPC error ({method}): {err_msg}")
             return data.get("result")
         except httpx.RequestError as exc:
-            raise ProviderUnavailableError(
-                f"Failed to connect to Aria2 RPC at {self.settings.aria2_rpc_url}: {exc}"
-            ) from exc
+            raise ProviderUnavailableError("Failed to connect to Aria2 RPC") from exc
         finally:
             if should_close:
                 client.close()
@@ -207,8 +222,15 @@ class Aria2Client:
         dl_dir = str(self.settings.download_dir.resolve())
         os.makedirs(dl_dir, exist_ok=True)
 
+        session_file = self.settings.data_dir.resolve() / "aria2.session"
+        session_file.parent.mkdir(parents=True, exist_ok=True)
+        session_file.touch(mode=0o600, exist_ok=True)
         cmd = [
             "aria2c",
+            *PRIVATE_CONSOLE_FLAGS,
+            f"--save-session={session_file}",
+            f"--input-file={session_file}",
+            "--save-session-interval=5",
             "--enable-rpc",
             "--rpc-listen-all=false",
             f"--rpc-listen-port={port}",
@@ -224,19 +246,28 @@ class Aria2Client:
         if self.settings.aria2_rpc_secret:
             cmd.append(f"--rpc-secret={self.settings.aria2_rpc_secret}")
 
-        popen_kwargs: dict[str, Any] = {}
+        popen_kwargs: dict[str, Any] = {
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.DEVNULL,
+        }
         if platform.system() == "Windows":
             # On Windows, suppress the console window popup
-            popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+            popen_kwargs["creationflags"] = getattr(
+                subprocess, "CREATE_NO_WINDOW", 0x08000000
+            )
 
         try:
             subprocess.Popen(cmd, **popen_kwargs)
             for _ in range(6):
                 time.sleep(0.5)
                 if self.is_daemon_running():
-                    logger.info("Spawned local aria2c daemon and verified RPC on port %s", port)
+                    logger.info(
+                        "Spawned local aria2c daemon and verified RPC on port %s", port
+                    )
                     return True
-            logger.warning("Aria2 daemon was launched but did not answer RPC on port %s", port)
+            logger.warning(
+                "Aria2 daemon was launched but did not answer RPC on port %s", port
+            )
             return False
         except Exception as exc:  # noqa: BLE001
             logger.error("Failed to spawn aria2c process: %s", exc)
@@ -278,6 +309,7 @@ class Aria2Client:
         url: str,
         destination_dir: str | None = None,
         file_name: str | None = None,
+        gid: str | None = None,
     ) -> str:
         """Enqueue download URI and return the GID."""
         options: dict[str, Any] = {}
@@ -286,16 +318,22 @@ class Aria2Client:
             if destination_dir
             else self.settings.download_dir.resolve()
         )
-        try:
-            target_path.mkdir(parents=True, exist_ok=True)
-        except (PermissionError, OSError):
-            pass
+        if gid and not target_path.is_dir():
+            raise ProviderUnavailableError("Download folder is unavailable.")
         options["dir"] = str(target_path)
         if file_name:
             options["out"] = file_name
 
-        gid: str = self._call("aria2.addUri", [url], options)
-        return gid
+        if gid:
+            options.update(
+                {
+                    "gid": gid,
+                    "allow-overwrite": "false",
+                    "auto-file-renaming": "false",
+                    "continue": "false",
+                }
+            )
+        return self._call("aria2.addUri", [url], options)
 
     def tell_status(self, gid: str) -> Aria2TaskStatus:
         """Fetch details of a single GID."""
@@ -348,13 +386,13 @@ class Aria2Client:
         try:
             self._call("aria2.remove", gid)
             return True
-        except Exception:
+        except ProviderUnavailableError:
             try:
                 self._call("aria2.removeDownloadResult", gid)
                 return True
             except Exception as exc:  # noqa: BLE001
-                logger.debug("Aria2 GID %s already removed or not found: %s", gid, exc)
-                return True
+                logger.debug("Could not confirm cancellation: %s", type(exc).__name__)
+                return False
 
     def pause_all(self) -> bool:
         """Pause all active tasks."""

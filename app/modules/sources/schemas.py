@@ -1,9 +1,11 @@
 """Pydantic DTOs and API contracts for the sources module."""
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.modules.downloads.schemas import Quality
 from app.modules.sources.models import DownloadTaskStatus, ReleaseProvider
 
 
@@ -42,12 +44,18 @@ class SourceReleaseResponse(SourceReleaseBase):
 class DownloadTaskCreate(BaseModel):
     """Payload to schedule or initiate a download task."""
 
+    request_id: str | None = Field(default=None, min_length=1, max_length=80)
+    schedule: Literal["now", "night"] | None = None
+    selection_mode: Literal["manual", "auto", "smart"] | None = None
+    constraints: Quality | None = None
+    preference: str | None = Field(default=None, max_length=1500)
+    allow_additional: bool = False
     library_item_id: int
     release_id: int | None = None
     episode_id: int | None = None
     download_url: str | None = None
     destination_dir: str | None = None
-    file_name: str | None = None
+    file_name: str | None = Field(default=None, max_length=255)
 
 
 class DownloadTaskResponse(BaseModel):
@@ -58,7 +66,17 @@ class DownloadTaskResponse(BaseModel):
     episode_id: int | None = None
     release_id: int | None = None
     aria2_gid: str | None = None
-    download_url: str
+    title: str
+    schedule: str
+    selection_mode: str
+    selection_method: str | None
+    selection_reason: str | None
+    quality_label: str | None
+    import_status: str | None
+    media_file_id: int | None
+    attempt: int
+    next_retry_at: datetime | None
+    error_code: str | None
     destination_dir: str
     file_name: str | None = None
     status: DownloadTaskStatus

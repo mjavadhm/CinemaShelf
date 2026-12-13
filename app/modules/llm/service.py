@@ -3,7 +3,8 @@
 import json
 import logging
 import re
-from collections.abc import Sequence
+import time
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import httpx
@@ -31,15 +32,11 @@ def _extract_json_payload(text: str | None) -> dict[str, Any] | None:
         return None
     cleaned = text.strip()
     match = re.search(r"\{[\s\S]*\}", cleaned)
-    if match:
-        try:
-            return json.loads(match.group(0))
-        except Exception:
-            pass
     try:
-        return json.loads(cleaned)
-    except Exception:
+        payload = json.loads(match.group(0) if match else cleaned)
+    except json.JSONDecodeError:
         return None
+    return payload if isinstance(payload, dict) else None
 
 
 class LLMService:
@@ -199,7 +196,7 @@ class LLMService:
                     status_code=502,
                 )
             payload = resp.json()
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.error("Failed to fetch models from %s: %s", endpoint, exc)
             raise ApplicationError(
                 code="remote_models_failed",
@@ -239,8 +236,8 @@ class LLMService:
                     p_out = float(pricing.get("completion") or pricing.get("output") or 0.0)
                     in_p = round(p_in * 1_000_000, 4) if 0 < p_in < 0.01 else round(p_in, 4)
                     out_p = round(p_out * 1_000_000, 4) if 0 < p_out < 0.01 else round(p_out, 4)
-                except Exception:
-                    pass
+                except (TypeError, ValueError, OverflowError):
+                    in_p = out_p = 0.0
 
             discovered.append(
                 LLMRemoteDiscoveredModel(
@@ -262,6 +259,7 @@ class LLMService:
         system_prompt: str,
         user_prompt: str,
         preferred_model_id: int | None = None,
+        validate_result: Callable[[dict[str, Any]], bool] | None = None,
     ) -> tuple[dict[str, Any] | None, str | None]:
         """Iterate through active models in priority order until one succeeds with JSON output."""
         active_models = list(self.repository.list_all_active_models())
@@ -279,7 +277,13 @@ class LLMService:
         should_close = self._http_client is None
 
         try:
+            deadline = time.monotonic() + 40
             for model in active_models:
+                timeout = 25.0
+                if validate_result is not None:
+                    timeout = min(timeout, deadline - time.monotonic())
+                    if timeout <= 0:
+                        break
                 provider = model.provider
                 endpoint = f"{provider.base_url}/chat/completions"
                 headers = {"Content-Type": "application/json"}
@@ -302,9 +306,9 @@ class LLMService:
                         provider.name,
                         model.model_name,
                     )
-                    resp = client.post(endpoint, headers=headers, json=payload, timeout=25.0)
+                    resp = client.post(endpoint, headers=headers, json=payload, timeout=timeout)
                     if resp.status_code != 200:
-                        err_text = resp.text[:200]
+                        err_text = "Provider request failed"
                         logger.warning(
                             "Provider %s (%s) returned %d: %s. Trying next model...",
                             provider.name,
@@ -343,7 +347,9 @@ class LLMService:
                     ) * model.output_price_per_1m
 
                     parsed = _extract_json_payload(content)
-                    if parsed is not None:
+                    if isinstance(parsed, dict) and (
+                        validate_result is None or validate_result(parsed)
+                    ):
                         parsed["_meta_model"] = f"{provider.name}/{model.model_name}"
                         parsed["_meta_cost"] = round(cost_usd, 6)
                         parsed["_meta_tokens"] = p_tokens + c_tokens
@@ -361,7 +367,7 @@ class LLMService:
                         return parsed, None
                     else:
                         logger.warning(
-                            "Model %s output did not contain valid JSON. Trying next model...",
+                            "Model %s returned an invalid result. Trying next model...",
                             model.model_name,
                         )
                         self._log_usage(
@@ -372,14 +378,14 @@ class LLMService:
                             completion_tokens=c_tokens,
                             cost_usd=cost_usd,
                             success=False,
-                            error_message="Invalid JSON response",
+                            error_message="Invalid model response",
                         )
                 except Exception as exc:  # noqa: BLE001
                     logger.warning(
                         "Error contacting %s (%s): %s. Switching to fallback...",
                         provider.name,
                         model.model_name,
-                        exc,
+                        type(exc).__name__ if validate_result else exc,
                     )
                     self._log_usage(
                         agent_type=agent_type,
@@ -389,7 +395,7 @@ class LLMService:
                         completion_tokens=0,
                         cost_usd=0.0,
                         success=False,
-                        error_message=str(exc),
+                        error_message=type(exc).__name__ if validate_result else str(exc),
                     )
         finally:
             if should_close:
@@ -513,7 +519,13 @@ class LLMService:
             indent=2,
         )
 
-        res, err = self.call_with_failover("QUALITY_SELECT", system_prompt, user_prompt)
+        def valid_choice(result: dict[str, Any]) -> bool:
+            index = result.get("selected_index")
+            return type(index) is int and 0 <= index < len(dl_options)
+
+        res, err = self.call_with_failover(
+            "QUALITY_SELECT", system_prompt, user_prompt, validate_result=valid_choice
+        )
         if not res:
             return None, err
 
